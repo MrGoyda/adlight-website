@@ -1,6 +1,29 @@
 import { getCdnUrl } from "./serverUtils";
 
-export type ProjectCategory = 'letters' | 'lightbox' | 'neon' | 'panel' | 'roof' | 'entrance' | 'interior' | 'stands';
+export type CoreProjectCategory =
+  | "letters"
+  | "lightbox"
+  | "neon"
+  | "panel"
+  | "roof"
+  | "entrance"
+  | "interior"
+  | "stands";
+
+export type PortfolioTagId =
+  | "back-lit"
+  | "face-lit"
+  | "full-lit"
+  | "combo-lit"
+  | "loft-lamps"
+  | "wood-style"
+  | "non-lit"
+  | "design-code"
+  | "pylons"
+  | "facade-decoration"
+  | "window-branding";
+
+export type ProjectCategory = CoreProjectCategory | PortfolioTagId;
 
 export interface Project {
   id: string;
@@ -37,7 +60,7 @@ export interface Project {
   relatedServiceSlug?: string;  // Ссылка на услугу (для кнопки "Рассчитать похожее")
 }
 
-export const CATEGORIES: { id: ProjectCategory | 'all'; label: string }[] = [
+export const CATEGORIES: { id: CoreProjectCategory | 'all'; label: string }[] = [
   { id: 'all', label: 'Все работы' },
   { id: 'letters', label: 'Объемные буквы' },
   { id: 'lightbox', label: 'Лайтбоксы' },
@@ -47,6 +70,85 @@ export const CATEGORIES: { id: ProjectCategory | 'all'; label: string }[] = [
   { id: 'entrance', label: 'Входные группы' },
   { id: 'interior', label: 'Интерьер' },
   { id: 'stands', label: 'Стенды' },
+];
+
+export const PORTFOLIO_TAGS: {
+  id: PortfolioTagId;
+  label: string;
+  href: string;
+  parentCategory?: CoreProjectCategory;
+  isFacade?: boolean;
+}[] = [
+  {
+    id: "back-lit",
+    label: "Контражурная подсветка",
+    href: "/services/volume-letters/back-lit",
+    parentCategory: "letters",
+    isFacade: true,
+  },
+  {
+    id: "face-lit",
+    label: "Лицевое свечение",
+    href: "/services/volume-letters/face-lit",
+    parentCategory: "letters",
+    isFacade: true,
+  },
+  {
+    id: "full-lit",
+    label: "Цельноклееные буквы",
+    href: "/services/volume-letters/full-lit",
+    parentCategory: "letters",
+    isFacade: true,
+  },
+  {
+    id: "combo-lit",
+    label: "Комбо-свечение",
+    href: "/services/volume-letters/combo-lit",
+    parentCategory: "letters",
+    isFacade: true,
+  },
+  {
+    id: "loft-lamps",
+    label: "Ретро-буквы (лофт)",
+    href: "/services/volume-letters/loft-lamps",
+    parentCategory: "letters",
+  },
+  {
+    id: "wood-style",
+    label: "Буквы из дерева",
+    href: "/services/volume-letters/wood-style",
+    parentCategory: "letters",
+  },
+  {
+    id: "non-lit",
+    label: "Несветовые буквы",
+    href: "/services/volume-letters/non-lit",
+    parentCategory: "letters",
+  },
+  {
+    id: "design-code",
+    label: "По Дизайн-коду",
+    href: "/design-code",
+    isFacade: true,
+  },
+  {
+    id: "pylons",
+    label: "Стелы и пилоны",
+    href: "/services/pylons",
+    parentCategory: "stands",
+    isFacade: true,
+  },
+  {
+    id: "facade-decoration",
+    label: "Оформление фасадов",
+    href: "/services/facade-decoration",
+    isFacade: true,
+  },
+  {
+    id: "window-branding",
+    label: "Оформление витрин",
+    href: "/services/window-branding",
+  },
 ];
 
 const RAW_PROJECTS: Project[] = [

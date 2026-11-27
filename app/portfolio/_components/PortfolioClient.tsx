@@ -5,7 +5,13 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowUpRight, Layers, ChevronRight, ChevronLeft, Loader2 } from "lucide-react";
 
-import { ProjectCategory, CATEGORIES } from "@/lib/projectsData";
+import {
+  CATEGORIES,
+  PORTFOLIO_TAGS,
+  type PortfolioTagId,
+  type ProjectCategory,
+} from "@/lib/projectsData";
+import { getPortfolioCategoryLabel } from "@/lib/portfolioUtils";
 import { SITE_URL } from "@/config/site";
 import { PORTFOLIO_DICT } from "@/dictionaries/portfolio";
 import { triggerHaptic } from "@/lib/haptics";
@@ -35,6 +41,7 @@ interface PortfolioClientProps {
   initialProjects: PortfolioCardItem[];
   initialCategory: ProjectCategory | "all";
   totalProjectsCount: number;
+  availableTagIds?: PortfolioTagId[];
   pageSize?: number;
 }
 
@@ -66,6 +73,7 @@ export default function PortfolioClient({
   initialProjects,
   initialCategory,
   totalProjectsCount,
+  availableTagIds = [],
   pageSize = 9,
 }: PortfolioClientProps) {
   const scrollContainerRef = useRef<HTMLUListElement>(null);
@@ -381,6 +389,32 @@ export default function PortfolioClient({
               })}
             </ul>
           </div>
+
+          {/* Вторичный фильтр по тегам технологий (показываем только теги с реальными кейсами) */}
+          {availableTagIds.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5">
+              {PORTFOLIO_TAGS.filter((t) => availableTagIds.includes(t.id)).map((tag) => {
+                const isSelected = activeCategory === tag.id;
+                return (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={(e) =>
+                      handleCategoryChange(e, isSelected ? "all" : tag.id)
+                    }
+                    className={`px-3 py-1 rounded-full text-xs font-bold transition-colors border cursor-pointer ${
+                      isSelected
+                        ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                        : "bg-white/95 text-slate-600 border-slate-200 hover:border-orange-300 hover:text-orange-700"
+                    }`}
+                  >
+                    #{tag.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 
@@ -426,9 +460,7 @@ export default function PortfolioClient({
 
                       <div className="absolute top-4 left-4 flex flex-wrap gap-2 z-10">
                         {project.categories.slice(0, 2).map((catId) => {
-                          const catLabel = CATEGORIES.find(
-                            (c) => c.id === catId
-                          )?.label;
+                          const catLabel = getPortfolioCategoryLabel(catId, catId);
                           return (
                             <span
                               key={catId}

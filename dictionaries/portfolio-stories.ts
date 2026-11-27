@@ -51,7 +51,7 @@ export const HOME_HERO_DICT = {
       `Производственное агентство ${SITE_CONTACTS.name} в Астане: объёмные буквы, лайтбоксы, неон, интерьерная реклама, крышные установки, брендирование авто и согласование в 3 инстанциях. Свой цех, от ${SITE_FACTS.minLeadTimeDays} дней, гарантия ${SITE_FACTS.warrantyMonths} месяцев.`,
   },
   badge: {
-    rating: `★★★★★ ${SITE_FACTS.rating}`,
+    rating: "★★★★★ Отзывы в 2GIS и Google",
     workshop: `Собственный цех в г. ${SITE_CONTACTS.locality}`,
     projectsCount: `${SITE_FACTS.projectsCount} объектов с ${SITE_FACTS.foundedYear} года`,
   },

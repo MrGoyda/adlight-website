@@ -1,5 +1,5 @@
 import { Metadata } from "next";
-import { CATEGORIES, ProjectCategory } from "@/lib/projectsData";
+import { CATEGORIES, PORTFOLIO_TAGS, ProjectCategory } from "@/lib/projectsData";
 import { getPublishedPortfolioItems } from "@/lib/portfolioDb";
 import { buildPortfolioItemListJsonLd } from "@/lib/portfolioSchema";
 import { PORTFOLIO_DICT } from "@/dictionaries/portfolio";
@@ -23,7 +23,8 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
   const categoryObj =
     categoryParam !== "all"
-      ? CATEGORIES.find((c) => c.id === categoryParam)
+      ? CATEGORIES.find((c) => c.id === categoryParam) ||
+        PORTFOLIO_TAGS.find((t) => t.id === categoryParam)
       : undefined;
 
   const title = categoryObj
@@ -100,6 +101,11 @@ export default async function PortfolioPage({ searchParams }: Props) {
   const totalProjectsCount = filteredProjects.length;
   const initialSlice = filteredProjects.slice(0, PAGE_SIZE);
 
+  // Теги технологий, реально присутствующие в опубликованных проектах
+  const availableTagIds = PORTFOLIO_TAGS.filter((tag) =>
+    allProjects.some((p) => p.categories.includes(tag.id))
+  ).map((tag) => tag.id);
+
   // Минимальный DTO для клиентского рендера (ускоряет гидратацию и уменьшает RSC payload)
   const initialCardItems = initialSlice.map((p) => ({
     id: p.id,
@@ -161,6 +167,7 @@ export default async function PortfolioPage({ searchParams }: Props) {
         initialProjects={initialCardItems}
         initialCategory={activeCategory}
         totalProjectsCount={totalProjectsCount}
+        availableTagIds={availableTagIds}
         pageSize={PAGE_SIZE}
       />
     </>

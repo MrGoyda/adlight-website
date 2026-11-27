@@ -210,6 +210,8 @@ export const COMMON_FOOTER_DICT = {
   offerLabel: "Договор оферты",
 } as const;
 
+export const COMMON_TRUST_BADGE = `${SITE_FACTS.projectsCount} объектов с ${SITE_FACTS.foundedYear} года • ${SITE_FACTS.ratingLabel}`;
+
 export const COMMON_CONTACTS_LOCATIONS: ContactLocation[] = [
   {
     id: "workshop",

@@ -18,7 +18,7 @@ import {
   DollarSign,
 } from "lucide-react";
 import { PortfolioStatus } from "@prisma/client";
-import { CATEGORIES } from "@/lib/projectsData";
+import { CATEGORIES, PORTFOLIO_TAGS } from "@/lib/projectsData";
 import { triggerHaptic } from "@/lib/haptics";
 import { savePortfolioItem, PortfolioTechSpecsInput } from "../actions";
 
@@ -527,6 +527,31 @@ export default function PortfolioEditorModal({
                         }`}
                       >
                         {cat.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-600 mb-2">
+                  Теги технологий и услуг (2–4 точных тега для SEO и перелинковки)
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {PORTFOLIO_TAGS.map((tag) => {
+                    const active = categories.includes(tag.id);
+                    return (
+                      <button
+                        key={tag.id}
+                        type="button"
+                        onClick={() => toggleCategory(tag.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                          active
+                            ? "bg-slate-900 text-white border-slate-900"
+                            : "bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-400"
+                        }`}
+                      >
+                        {tag.label}
                       </button>
                     );
                   })}

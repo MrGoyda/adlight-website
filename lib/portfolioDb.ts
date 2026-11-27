@@ -1,8 +1,20 @@
+import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { PortfolioStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { PROJECTS, Project, ProjectCategory } from "@/lib/projectsData";
 import { mapStaticPortfolioFallback } from "@/lib/portfolioUtils";
+
+export interface CaseReviewDto {
+  id: string;
+  authorName: string;
+  authorRole?: string | null;
+  rating: number;
+  text: string;
+  publishedAt: string;
+  source: string;
+  sourceUrl?: string | null;
+}
 
 export interface PublicPortfolioProject extends Project {
   isFeatured: boolean;
@@ -12,6 +24,7 @@ export interface PublicPortfolioProject extends Project {
   showPrice: boolean;
   instagramUrl?: string | null;
   instagramCtaText?: string | null;
+  reviews?: CaseReviewDto[];
 }
 
 function mapDbRecordToPublicProject(record: {
@@ -125,33 +138,52 @@ export async function getFeaturedPortfolioItems(limit = 10): Promise<PublicPortf
   }
 }
 
-export async function getPublishedPortfolioBySlug(
-  slug: string
-): Promise<PublicPortfolioProject | null> {
-  try {
-    const record = await prisma.portfolioItem.findFirst({
-      where: {
-        slug,
-        status: PortfolioStatus.PUBLISHED,
-      },
-    });
+export const getPublishedPortfolioBySlug = cache(
+  async (slug: string): Promise<PublicPortfolioProject | null> => {
+    try {
+      const record = await prisma.portfolioItem.findFirst({
+        where: {
+          slug,
+          status: PortfolioStatus.PUBLISHED,
+        },
+        include: {
+          reviews: {
+            where: { isPublished: true },
+            orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }],
+            take: 3,
+          },
+        },
+      });
 
-    if (record) {
-      return mapDbRecordToPublicProject(record);
+      if (record) {
+        return {
+          ...mapDbRecordToPublicProject(record),
+          reviews: record.reviews.map((r) => ({
+            id: r.id,
+            authorName: r.authorName,
+            authorRole: r.authorRole,
+            rating: r.rating,
+            text: r.text,
+            publishedAt: r.publishedAt.toISOString().slice(0, 10),
+            source: r.source,
+            sourceUrl: r.sourceUrl,
+          })),
+        };
+      }
+
+      const staticMatch = PROJECTS.find((p) => p.slug === slug);
+      return staticMatch
+        ? { ...staticMatch, isFeatured: false, showPrice: false }
+        : null;
+    } catch (error) {
+      console.error("[getPublishedPortfolioBySlug] Fallback to static:", error);
+      const staticMatch = PROJECTS.find((p) => p.slug === slug);
+      return staticMatch
+        ? { ...staticMatch, isFeatured: false, showPrice: false }
+        : null;
     }
-
-    const staticMatch = PROJECTS.find((p) => p.slug === slug);
-    return staticMatch
-      ? { ...staticMatch, isFeatured: false, showPrice: false }
-      : null;
-  } catch (error) {
-    console.error("[getPublishedPortfolioBySlug] Fallback to static:", error);
-    const staticMatch = PROJECTS.find((p) => p.slug === slug);
-    return staticMatch
-      ? { ...staticMatch, isFeatured: false, showPrice: false }
-      : null;
   }
-}
+);
 
 export interface HomepagePortfolioData {
   projects: PublicPortfolioProject[];

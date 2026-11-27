@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { PortfolioStatus } from "@prisma/client";
 import { CATEGORIES } from "@/lib/projectsData";
+import { getPortfolioCategoryLabel } from "@/lib/portfolioUtils";
 import { triggerHaptic } from "@/lib/haptics";
 import {
   togglePortfolioStatus,
@@ -265,7 +266,7 @@ export default function PortfolioAdminClient({
                   <div>
                     <div className="flex flex-wrap gap-1.5 mb-2">
                       {item.categories.slice(0, 3).map((catId) => {
-                        const label = CATEGORIES.find((c) => c.id === catId)?.label || catId;
+                        const label = getPortfolioCategoryLabel(catId, catId);
                         return (
                           <span
                             key={catId}

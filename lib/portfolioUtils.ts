@@ -1,4 +1,5 @@
-import { CATEGORIES, PROJECTS } from "@/lib/projectsData";
+import { SITE_URL } from "@/config/site";
+import { CATEGORIES, PORTFOLIO_TAGS, PROJECTS } from "@/lib/projectsData";
 import type { PublicPortfolioProject } from "@/lib/portfolioDb";
 
 /**
@@ -41,7 +42,18 @@ export function getPortfolioCategoryLabel(
 ): string {
   if (!catId) return fallback;
   const cat = CATEGORIES.find((c) => c.id === catId);
-  return cat ? cat.label : fallback;
+  if (cat) return cat.label;
+  const tag = PORTFOLIO_TAGS.find((t) => t.id === catId);
+  return tag ? tag.label : fallback;
+}
+
+/**
+ * Преобразует относительный путь изображения в абсолютный URL сайта.
+ */
+export function toAbsoluteMediaUrl(pathOrUrl: string): string {
+  return pathOrUrl.startsWith("http")
+    ? pathOrUrl
+    : `${SITE_URL}${pathOrUrl.startsWith("/") ? "" : "/"}${pathOrUrl}`;
 }
 
 /**

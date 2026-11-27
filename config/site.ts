@@ -62,7 +62,7 @@ export const SITE_FACTS = {
   warrantyMonths: 36,
   warrantyYears: 3,
   minLeadTimeDays: 3,
-  rating: "5.0",
+  ratingLabel: "Высокий рейтинг в 2GIS и Google",
   teamSize: 15,
   responseTimeMinutes: 15,
 } as const;

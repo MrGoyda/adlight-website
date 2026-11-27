@@ -46,7 +46,7 @@ export default function HeroSection({
             </div>
             <span className="text-slate-600">более 300 отзывов</span>
             <span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
-            <span className="text-slate-950 font-black">Рейтинг 5.0</span>
+            <span className="text-slate-950 font-black">Отзывы в 2GIS и Google</span>
             <span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
             <span className="text-orange-600 font-black">Лучшие по Астане и регионам</span>
           </div>
