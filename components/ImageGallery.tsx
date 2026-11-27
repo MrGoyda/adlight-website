@@ -3,46 +3,54 @@
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
-import { X, ChevronLeft, ChevronRight, Maximize2, ChevronDown, ChevronUp } from "lucide-react";
+import {
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
 
 import { lockScroll, unlockScroll } from "@/lib/scroll-lock";
+import { triggerHaptic } from "@/lib/haptics";
 import Button from "@/components/ui/Button";
+import { ModalOverlay } from "@/components/ui/ModalOverlay";
 
 interface ImageGalleryProps {
   images?: string[];
   projectTitle?: string;
 }
 
-export default function ImageGallery({ images = [], projectTitle }: ImageGalleryProps) {
-  // 1. Безопасный массив данных
+export default function ImageGallery({
+  images = [],
+  projectTitle,
+}: ImageGalleryProps) {
   const safeImages = Array.isArray(images) ? images : [];
-  
-  // 2. Реф для скролла к началу галереи
   const galleryTopRef = useRef<HTMLDivElement>(null);
 
   const [isOpen, setIsOpen] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [mounted, setMounted] = useState(false);
-  
+
   const INITIAL_COUNT = 10;
   const [visibleCount, setVisibleCount] = useState(INITIAL_COUNT);
-  
-  // 3. Вычисления на основе безопасного массива
+
   const visibleImages = safeImages.slice(0, visibleCount);
   const hasMore = visibleCount < safeImages.length;
   const canCollapse = visibleCount > INITIAL_COUNT;
 
   const showMore = () => {
+    triggerHaptic("light");
     setVisibleCount((prev) => prev + 10);
   };
 
   const showLess = () => {
-    // Сначала скроллим, потом сворачиваем (или одновременно), 
-    // чтобы пользователь не потерял контекст
-    galleryTopRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    
-    // Небольшая задержка или сразу сворачиваем — React обработает это быстро.
-    // Сворачиваем список обратно
+    triggerHaptic("light");
+    galleryTopRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
     setVisibleCount(INITIAL_COUNT);
   };
 
@@ -51,7 +59,6 @@ export default function ImageGallery({ images = [], projectTitle }: ImageGallery
     return () => setMounted(false);
   }, []);
 
-  // Блокировка скролла при открытом модальном окне
   useEffect(() => {
     if (isOpen) {
       lockScroll("image-gallery");
@@ -64,139 +71,183 @@ export default function ImageGallery({ images = [], projectTitle }: ImageGallery
   }, [isOpen]);
 
   const openLightbox = (index: number) => {
+    triggerHaptic("light");
     setCurrentIndex(index);
     setIsOpen(true);
   };
 
   const closeLightbox = () => {
+    triggerHaptic("light");
     setIsOpen(false);
   };
 
   const showNext = (e?: React.MouseEvent) => {
     e?.stopPropagation();
+    triggerHaptic("light");
     setCurrentIndex((prev) => (prev + 1) % safeImages.length);
   };
 
   const showPrev = (e?: React.MouseEvent) => {
     e?.stopPropagation();
-    setCurrentIndex((prev) => (prev - 1 + safeImages.length) % safeImages.length);
+    triggerHaptic("light");
+    setCurrentIndex(
+      (prev) => (prev - 1 + safeImages.length) % safeImages.length
+    );
   };
 
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeLightbox();
-      if (e.key === "ArrowRight") showNext();
-      if (e.key === "ArrowLeft") showPrev();
+      if (e.key === "Escape") {
+        setIsOpen(false);
+      } else if (e.key === "ArrowRight") {
+        setCurrentIndex((prev) => (prev + 1) % safeImages.length);
+      } else if (e.key === "ArrowLeft") {
+        setCurrentIndex(
+          (prev) => (prev - 1 + safeImages.length) % safeImages.length
+        );
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, safeImages.length]);
 
   if (safeImages.length === 0) {
-    return null; 
+    return null;
   }
 
-  // Модальное окно (Лайтбокс)
   const modalContent = (
-    <div 
-        className="fixed inset-0 z-[99999] bg-black/95 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-300"
-        onClick={closeLightbox}
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={
+        projectTitle ? `Фотоотчёт: ${projectTitle}` : "Просмотр фотографии"
+      }
+      className="fixed inset-0 z-[99999] flex items-center justify-center p-4 animate-in fade-in duration-200"
     >
-        <button className="absolute top-6 right-6 p-2 text-white/60 hover:text-white transition rounded-full hover:bg-white/10 z-50">
-            <X className="w-8 h-8"/>
-        </button>
+      <ModalOverlay onClick={closeLightbox} />
 
-        <div 
-            className="relative max-w-7xl w-full h-full flex items-center justify-center p-4"
-            onClick={(e) => e.stopPropagation()}
-        >
-            <img 
-                src={safeImages[currentIndex]} 
-                alt="Full screen" 
-                className="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl animate-in zoom-in-95 duration-300"
-            />
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/50 text-sm bg-black/50 px-3 py-1 rounded-full">
-               {currentIndex + 1} / {safeImages.length}
-            </div>
+      <button
+        type="button"
+        onClick={closeLightbox}
+        aria-label="Закрыть просмотр"
+        className="absolute top-6 right-6 z-20 p-2.5 text-white/80 hover:text-white bg-slate-900/70 hover:bg-slate-900 transition rounded-full cursor-pointer"
+      >
+        <X className="w-6 h-6" />
+      </button>
+
+      <div
+        className="relative z-10 max-w-7xl w-full h-full flex items-center justify-center p-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={safeImages[currentIndex]}
+          alt={
+            projectTitle
+              ? `${projectTitle} — фото ${currentIndex + 1} из ${safeImages.length}`
+              : `Фото ${currentIndex + 1} из ${safeImages.length}`
+          }
+          className="max-w-full max-h-[85vh] object-contain rounded-xl shadow-2xl animate-in zoom-in-95 duration-200"
+        />
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white text-xs font-bold bg-slate-900/80 px-3.5 py-1 rounded-full">
+          {currentIndex + 1} / {safeImages.length}
         </div>
+      </div>
 
-        {safeImages.length > 1 && (
-            <>
-                <button onClick={showPrev} className="absolute left-4 top-1/2 -translate-y-1/2 p-4 rounded-full bg-black/20 hover:bg-black/50 text-white transition backdrop-blur-md z-50 group">
-                    <ChevronLeft className="w-8 h-8 group-hover:-translate-x-1 transition-transform"/>
-                </button>
-                <button onClick={showNext} className="absolute right-4 top-1/2 -translate-y-1/2 p-4 rounded-full bg-black/20 hover:bg-black/50 text-white transition backdrop-blur-md z-50 group">
-                    <ChevronRight className="w-8 h-8 group-hover:translate-x-1 transition-transform"/>
-                </button>
-            </>
-        )}
+      {safeImages.length > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={showPrev}
+            aria-label="Предыдущее фото"
+            className="absolute left-4 top-1/2 -translate-y-1/2 z-20 p-3.5 rounded-full bg-slate-900/65 hover:bg-slate-900 text-white transition group cursor-pointer"
+          >
+            <ChevronLeft className="w-7 h-7 group-hover:-translate-x-0.5 transition-transform" />
+          </button>
+          <button
+            type="button"
+            onClick={showNext}
+            aria-label="Следующее фото"
+            className="absolute right-4 top-1/2 -translate-y-1/2 z-20 p-3.5 rounded-full bg-slate-900/65 hover:bg-slate-900 text-white transition group cursor-pointer"
+          >
+            <ChevronRight className="w-7 h-7 group-hover:translate-x-0.5 transition-transform" />
+          </button>
+        </>
+      )}
     </div>
   );
 
   return (
     <>
-      {/* Этот div служит "якорем" для скролла. 
-          scroll-mt-24 добавляет отступ сверху (чтобы не перекрывалось хедером) 
-      */}
       <div ref={galleryTopRef} className="scroll-mt-32">
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-            {visibleImages.map((img, i) => (
-            <div 
-                key={i} 
+          {visibleImages.map((img, i) => {
+            const altText = projectTitle
+              ? `${projectTitle} — фотоотчет с производства ADLight ${i + 1}`
+              : `Фото ${i + 1}`;
+            return (
+              <button
+                key={`${img}-${i}`}
+                type="button"
                 onClick={() => openLightbox(i)}
-                className="aspect-square relative group cursor-pointer overflow-hidden rounded-xl bg-slate-800 border border-slate-700 hover:border-orange-500/30 transition-all duration-300 animate-in fade-in slide-in-from-bottom-8 fill-mode-both"
-                style={{ 
-                    animationDelay: `${(i % 10) * 50}ms` 
-                }}
-            >
-                <Image 
-                    src={img} 
-                    alt={projectTitle ? `${projectTitle} — фотоотчет с производства ADLight ${i + 1}` : `Фото ${i + 1}`} 
-                    fill
-                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw"
-                    className="object-cover transition duration-700 group-hover:scale-110 opacity-90 group-hover:opacity-100"
-                    itemProp="image"
+                aria-label={`Открыть: ${altText}`}
+                className="aspect-square relative group cursor-pointer overflow-hidden rounded-xl bg-slate-100 border border-slate-200/80 hover:border-orange-500/40 transition-all duration-300 text-left"
+              >
+                <Image
+                  src={img}
+                  alt={altText}
+                  fill
+                  sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw"
+                  className="object-cover transition duration-500 group-hover:scale-105"
                 />
-                
-                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition flex items-center justify-center opacity-0 group-hover:opacity-100">
-                    <div className="w-10 h-10 bg-white/10 backdrop-blur rounded-full flex items-center justify-center text-white border border-white/20 transform scale-75 group-hover:scale-100 transition">
-                        <Maximize2 className="w-5 h-5"/>
-                    </div>
+
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/25 transition flex items-center justify-center opacity-0 group-hover:opacity-100"
+                >
+                  <div className="w-10 h-10 bg-slate-900/75 rounded-full flex items-center justify-center text-white border border-white/25 transform scale-75 group-hover:scale-100 transition">
+                    <Maximize2 className="w-4 h-4" />
+                  </div>
                 </div>
-            </div>
-            ))}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* ПАНЕЛЬ УПРАВЛЕНИЯ */}
       {(hasMore || canCollapse) && (
-        <div className="mt-12 flex flex-col items-center gap-4">
-           <div className="flex flex-wrap justify-center gap-4">
-              {hasMore && (
-                <Button 
-                  onClick={showMore}
-                  variant="lightOutline"
-                  rightIcon={<ChevronDown className="w-4 h-4 group-hover:translate-y-0.5 transition-transform"/>}
-                >
-                   Показать еще
-                </Button>
-              )}
-              
-              {canCollapse && (
-                <Button 
-                  onClick={showLess}
-                  variant="lightGlass"
-                  rightIcon={<ChevronUp className="w-4 h-4 group-hover:-translate-y-0.5 transition-transform"/>}
-                >
-                   Свернуть
-                </Button>
-              )}
-           </div>
+        <div className="mt-10 flex flex-col items-center gap-4">
+          <div className="flex flex-wrap justify-center gap-4">
+            {hasMore && (
+              <Button
+                onClick={showMore}
+                variant="lightOutline"
+                rightIcon={
+                  <ChevronDown className="w-4 h-4 group-hover:translate-y-0.5 transition-transform" />
+                }
+              >
+                Показать еще
+              </Button>
+            )}
 
-           <p className="text-slate-500 text-xs animate-pulse">
-              Показано {visibleCount > safeImages.length ? safeImages.length : visibleCount} из {safeImages.length}
-           </p>
+            {canCollapse && (
+              <Button
+                onClick={showLess}
+                variant="lightGlass"
+                rightIcon={
+                  <ChevronUp className="w-4 h-4 group-hover:-translate-y-0.5 transition-transform" />
+                }
+              >
+                Свернуть
+              </Button>
+            )}
+          </div>
+
+          <p className="text-slate-500 text-xs font-semibold">
+            Показано {Math.min(visibleCount, safeImages.length)} из{" "}
+            {safeImages.length}
+          </p>
         </div>
       )}
 
