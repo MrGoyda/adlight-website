@@ -120,19 +120,11 @@ export default function RootLayout({
         <link rel="preconnect" href="https://media.adlight.kz" />
         <link rel="dns-prefetch" href="https://media.adlight.kz" />
         
-        {/* LCP Preload для логотипа и первого кадра Hero */}
+        {/* LCP Preload для логотипа */}
         <link
           rel="preload"
           as="image"
           href="/adlight-logo-full.webp"
-          // @ts-ignore
-          fetchPriority="high"
-        />
-        <link
-          rel="preload"
-          as="image"
-          href="/images/hero-first.webp"
-          // @ts-ignore
           fetchPriority="high"
         />
         {/* Google/Meta теги убраны — трекинг идёт через /api/track (SST) */}
