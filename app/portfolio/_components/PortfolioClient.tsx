@@ -200,7 +200,6 @@ export default function PortfolioClient({
       setGridAnimKey((prev) => prev + 1);
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
-        console.error("[PortfolioClient] Category switch error:", err);
         setProjects([]);
         setFetchError(true);
       }
@@ -234,7 +233,6 @@ export default function PortfolioClient({
       setTotalCount(data.totalCount);
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
-        console.error("[PortfolioClient] Load more error:", err);
         setFetchError(true);
       }
     } finally {
