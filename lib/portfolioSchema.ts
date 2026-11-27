@@ -45,7 +45,9 @@ export function buildPortfolioItemListJsonLd({
           },
           creator: {
             "@type": "Organization",
+            "@id": `${SITE_URL}/#localbusiness`,
             name: SITE_CONTACTS.name,
+            url: SITE_URL,
           },
           ...(project.showPrice && priceNum && priceNum > 0
             ? {

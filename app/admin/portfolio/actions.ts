@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { PortfolioStatus, UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUserWithRole } from "@/lib/currentUser";
@@ -86,6 +86,7 @@ async function ensureUniqueSlug(baseSlug: string, excludeId?: string): Promise<s
 }
 
 function revalidatePortfolioPaths(slug?: string) {
+  revalidateTag("portfolio", "max");
   revalidatePath("/");
   revalidatePath("/portfolio");
   if (slug) {

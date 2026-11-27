@@ -12,7 +12,7 @@ import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { useModalStore } from "@/lib/store/useModalStore";
 import { COMMON_HEADER_DICT, COMMON_NAV_LINKS } from "@/dictionaries/common";
 import { CATALOG_SERVICES } from "@/dictionaries/services/catalog-services";
-import { SITE_CONTACTS, SITE_LINKS, SITE_URL } from "@/config/site";
+import { SITE_CONTACTS, SITE_URL } from "@/config/site";
 import { lockScroll, unlockScroll } from "@/lib/scroll-lock";
 import { trackClientConversion } from "@/lib/clientAnalytics";
 
@@ -73,27 +73,29 @@ export default function Header() {
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
+  const navSchemaItems = [
+    ...COMMON_NAV_LINKS.map((item) => ({
+      name: item.label,
+      url: item.href === "/" ? SITE_URL : `${SITE_URL}${item.href}`,
+    })),
+    ...CATALOG_SERVICES.flatMap((cat) =>
+      cat.items.map((item) => ({
+        name: item.title,
+        url: `${SITE_URL}${item.link}`,
+      }))
+    ),
+  ];
+
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "SiteNavigationElement",
-    name: [
-      "Главная",
-      ...CATALOG_SERVICES.flatMap((cat) => cat.items.map((item) => item.title)),
-      "Портфолио",
-      "Дизайн-код",
-      "Цены и расчёт",
-      "Контакты",
-    ],
-    url: [
-      SITE_URL,
-      ...CATALOG_SERVICES.flatMap((cat) =>
-        cat.items.map((item) => `${SITE_URL}${item.link}`)
-      ),
-      `${SITE_URL}${SITE_LINKS.portfolio}`,
-      `${SITE_URL}${SITE_LINKS.designCode}`,
-      `${SITE_URL}${SITE_LINKS.calculator}`,
-      `${SITE_URL}${SITE_LINKS.contacts}`,
-    ],
+    "@type": "ItemList",
+    "@id": `${SITE_URL}/#site-navigation`,
+    itemListElement: navSchemaItems.map((item, idx) => ({
+      "@type": "SiteNavigationElement",
+      position: idx + 1,
+      name: item.name,
+      url: item.url,
+    })),
   };
 
   return (

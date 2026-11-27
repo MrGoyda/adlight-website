@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { PortfolioStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { PROJECTS, Project, ProjectCategory } from "@/lib/projectsData";
@@ -81,23 +82,27 @@ function mapStaticFallback(): PublicPortfolioProject[] {
   return mapStaticPortfolioFallback();
 }
 
-export async function getPublishedPortfolioItems(): Promise<PublicPortfolioProject[]> {
-  try {
-    const records = await prisma.portfolioItem.findMany({
-      where: { status: PortfolioStatus.PUBLISHED },
-      orderBy: [{ sortOrder: "asc" }, { date: "desc" }],
-    });
+export const getPublishedPortfolioItems = unstable_cache(
+  async (): Promise<PublicPortfolioProject[]> => {
+    try {
+      const records = await prisma.portfolioItem.findMany({
+        where: { status: PortfolioStatus.PUBLISHED },
+        orderBy: [{ sortOrder: "asc" }, { date: "desc" }],
+      });
 
-    if (!records.length) {
+      if (!records.length) {
+        return mapStaticFallback();
+      }
+
+      return records.map(mapDbRecordToPublicProject);
+    } catch (error) {
+      console.error("[getPublishedPortfolioItems] Fallback to static:", error);
       return mapStaticFallback();
     }
-
-    return records.map(mapDbRecordToPublicProject);
-  } catch (error) {
-    console.error("[getPublishedPortfolioItems] Fallback to static:", error);
-    return mapStaticFallback();
-  }
-}
+  },
+  ["published-portfolio-items"],
+  { revalidate: 300, tags: ["portfolio"] }
+);
 
 export async function getFeaturedPortfolioItems(limit = 10): Promise<PublicPortfolioProject[]> {
   try {

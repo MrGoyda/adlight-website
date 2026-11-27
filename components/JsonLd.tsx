@@ -20,6 +20,7 @@ export default function JsonLd() {
       "@type": "PostalAddress",
       "streetAddress": "ул. Аспара, 7",
       "addressLocality": SITE_CONTACTS.locality,
+      "addressRegion": "Сарыаркинский район",
       "postalCode": "010000",
       "addressCountry": "KZ"
     },
@@ -49,7 +50,7 @@ export default function JsonLd() {
         "closes": "16:00"
       }
     ],
-    "priceRange": "$$",
+    "priceRange": "₸₸",
     "knowsAbout": [
       "Дизайн-код Астаны",
       "Наружная реклама в Казахстане",
@@ -94,10 +95,29 @@ export default function JsonLd() {
     ]
   };
 
+  const websiteJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": `${baseUrl}/#website`,
+    "url": baseUrl,
+    "name": SITE_CONTACTS.name,
+    "alternateName": "РПК ADLight — Наружная реклама в Астане",
+    "inLanguage": "ru-RU",
+    "publisher": {
+      "@id": `${baseUrl}/#localbusiness`
+    }
+  };
+
   return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+    </>
   );
 }

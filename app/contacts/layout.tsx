@@ -6,11 +6,16 @@ import { SITE_FACTS, SITE_URL } from "@/config/site";
 import { buildLocalBusinessJsonLd } from "@/lib/contactsSchema";
 import { constructMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = constructMetadata({
-  title: `Контакты ${COMPANY_NAP.name} | Наружная реклама в г. ${COMPANY_NAP.locality}`,
-  description: `Контакты компании ${COMPANY_NAP.name} в г. ${COMPANY_NAP.locality}. Цех: ${COMPANY_NAP.address}, офис продаж: ${COMPANY_NAP.officeAddress}. Телефон: ${COMPANY_NAP.phone}. Реквизиты: ${COMPANY_NAP.owner}.`,
+const contactsTitle = `Контакты ${COMPANY_NAP.name} | Наружная реклама в г. ${COMPANY_NAP.locality}`;
+const contactsDescription = `Контакты компании ${COMPANY_NAP.name} в г. ${COMPANY_NAP.locality}. Цех: ${COMPANY_NAP.address}, офис продаж: ${COMPANY_NAP.officeAddress}. Телефон: ${COMPANY_NAP.phone}. Реквизиты: ${COMPANY_NAP.owner}.`;
+const contactsOgImage = `${SITE_URL}/images/pages/contacts-preview.png`;
+const contactsOgAlt = `Контакты ${COMPANY_NAP.name} в Астане — цех и офис продаж`;
+
+const baseContactsMeta = constructMetadata({
+  title: contactsTitle,
+  description: contactsDescription,
   canonicalUrl: `${SITE_URL}/contacts`,
-  image: "/images/pages/contacts-preview.png",
+  image: contactsOgImage,
   keywords: [
     "контакты adlight",
     "адрес цеха рекламы астана",
@@ -22,6 +27,37 @@ export const metadata: Metadata = constructMetadata({
     "сарыаркинский район вывески",
   ],
 });
+
+export const metadata: Metadata = {
+  ...baseContactsMeta,
+  openGraph: {
+    title: contactsTitle,
+    description: contactsDescription,
+    url: `${SITE_URL}/contacts`,
+    siteName: COMPANY_NAP.name,
+    locale: "ru_RU",
+    type: "website",
+    images: [
+      {
+        url: contactsOgImage,
+        width: 1200,
+        height: 630,
+        alt: contactsOgAlt,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: contactsTitle,
+    description: contactsDescription,
+    images: [
+      {
+        url: contactsOgImage,
+        alt: contactsOgAlt,
+      },
+    ],
+  },
+};
 
 export default function ContactsLayout({
   children,

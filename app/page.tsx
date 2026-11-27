@@ -24,14 +24,46 @@ import { getHomepagePortfolioData } from "@/lib/portfolioDb";
 import { getHomepageReviewsData } from "@/lib/reviewsDb";
 
 // --- СЛОВАРИ ---
-import { SITE_CONTACTS, SITE_FACTS } from "@/config/site";
+import { SITE_CONTACTS, SITE_FACTS, SITE_URL } from "@/config/site";
 import { HOME_HERO_DICT, PORTFOLIO_BENTO_DICT } from "@/dictionaries/portfolio-stories";
+
+const homeOgImage = `${SITE_URL}/og-image.webp`;
 
 export const metadata: Metadata = {
   title: {
     absolute: HOME_HERO_DICT.metadata.title,
   },
   description: HOME_HERO_DICT.metadata.description,
+  alternates: {
+    canonical: SITE_URL,
+  },
+  openGraph: {
+    title: HOME_HERO_DICT.metadata.title,
+    description: HOME_HERO_DICT.metadata.description,
+    url: SITE_URL,
+    siteName: SITE_CONTACTS.name,
+    locale: "ru_RU",
+    type: "website",
+    images: [
+      {
+        url: homeOgImage,
+        width: 1200,
+        height: 630,
+        alt: HOME_HERO_DICT.metadata.title,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: HOME_HERO_DICT.metadata.title,
+    description: HOME_HERO_DICT.metadata.description,
+    images: [
+      {
+        url: homeOgImage,
+        alt: HOME_HERO_DICT.metadata.title,
+      },
+    ],
+  },
 };
 
 // --- НАСТРОЙКА КЭШИРОВАНИЯ ---
