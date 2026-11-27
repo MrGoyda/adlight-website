@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { ChevronRight } from "lucide-react";
 import type { PublicPortfolioProject } from "@/lib/portfolioDb";
 import { PORTFOLIO_HIGHLIGHTS_DICT } from "@/dictionaries/portfolio-stories";
@@ -91,10 +92,12 @@ export default function PortfolioHighlightCircles({
               />
               <div className="relative z-10 w-full h-full p-[3px]">
                 <div className="w-full h-full rounded-full p-[2px] bg-white overflow-hidden">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <Image
                     src={col.cover}
                     alt={`${col.label} — вывески и портфолио ADLight в Астане`}
+                    width={64}
+                    height={64}
+                    sizes="64px"
                     className="w-full h-full object-cover rounded-full"
                   />
                 </div>

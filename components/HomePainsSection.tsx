@@ -103,7 +103,7 @@ export default function HomePainsSection() {
             {HOME_PILLARS.map((item) => {
               const isActive = item.id === activeId;
               return (
-                <article
+                <div
                   key={item.id}
                   id={`standard-panel-${item.id}`}
                   role="tabpanel"
@@ -169,7 +169,7 @@ export default function HomePainsSection() {
                       </Link>
                     </div>
                   </div>
-                </article>
+                </div>
               );
             })}
           </div>
