@@ -13,7 +13,9 @@ if (typeof window === "undefined") {
   const hasStaleDevClient =
     Boolean(globalForPrisma.prisma) &&
     process.env.NODE_ENV !== "production" &&
-    !("crmTask" in (globalForPrisma.prisma as unknown as Record<string, unknown>));
+    (!("crmTask" in (globalForPrisma.prisma as unknown as Record<string, unknown>)) ||
+     !("teamInvite" in (globalForPrisma.prisma as unknown as Record<string, unknown>)) ||
+     !("portfolioItem" in (globalForPrisma.prisma as unknown as Record<string, unknown>)));
 
   if (!globalForPrisma.prisma || hasStaleDevClient) {
     const pool =

@@ -99,6 +99,13 @@ export const TASKS_DICTIONARY = {
     categoryLabel: "Статья затрат *",
     expenseDescLabel: "Назначение платежа",
     confirmExpenseBtn: "Списать и провести в казначействе",
+
+    // Детальный просмотр и редактирование
+    detailTitle: "Карточка задачи",
+    detailSubtitle: "Параметры выполнения, исполнитель, чек-лист и смета",
+    saveChangesBtn: "Сохранить изменения",
+    subtaskAddBtn: "Добавить пункт",
+    deleteTaskBtn: "Удалить задачу",
   },
 
   toasts: {

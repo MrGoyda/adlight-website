@@ -1,11 +1,12 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { InventoryUnit } from "@prisma/client";
+import { InventoryUnit, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WarehouseItemData } from "./_types/warehouseTypes";
 import { invalidateSupplierPricesCache } from "@/lib/cachedQueries";
+import { requireActiveUser, requireUserWithRole } from "@/lib/currentUser";
 
 // Zod схемы валидации для безопасности API
 const WarehouseItemSchema = z.object({
@@ -43,6 +44,7 @@ export async function getWarehouseItems(): Promise<{
   error?: string;
 }> {
   try {
+    await requireActiveUser();
     const items = await prisma.warehouseItem.findMany({
       orderBy: { name: "asc" },
     });
@@ -70,6 +72,7 @@ export async function createWarehouseItem(rawData: {
   minStock: number;
 }) {
   try {
+    await requireActiveUser();
     const data = WarehouseItemSchema.parse(rawData);
 
     const newItem = await prisma.$transaction(async (tx) => {
@@ -136,6 +139,7 @@ export async function saveWarehouseMaterialUnified(payload: {
   minStock?: number;
 }) {
   try {
+    await requireActiveUser();
     const trimmedName = payload.name.trim();
     if (!trimmedName) {
       return { error: "Укажите наименование материала" };
@@ -286,6 +290,7 @@ export async function updateWarehouseItem(
   }
 ) {
   try {
+    await requireActiveUser();
     const data = WarehouseItemSchema.omit({ quantity: true }).parse(rawData);
 
     const updated = await prisma.warehouseItem.update({
@@ -318,6 +323,7 @@ export async function adjustWarehouseStock(
   leadId?: string | null
 ) {
   try {
+    await requireActiveUser();
     const validated = AdjustStockSchema.parse({
       id,
       quantityChange,
@@ -368,6 +374,7 @@ export async function adjustWarehouseStock(
 
 export async function deleteWarehouseItem(id: string) {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     await prisma.warehouseItem.delete({
       where: { id },
     });
@@ -391,6 +398,7 @@ export async function intakeFromSupplierPrice(data: {
   notes?: string;
 }) {
   try {
+    await requireActiveUser();
     if (data.quantity <= 0) {
       return { error: "Количество для оприходования должно быть больше 0" };
     }
@@ -463,6 +471,7 @@ export async function intakeFromSupplierPrice(data: {
 
 export async function getWarehouseTransactions(take = 200) {
   try {
+    await requireActiveUser();
     const logs = await prisma.warehouseTransaction.findMany({
       include: {
         item: {

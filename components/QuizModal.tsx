@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, CheckCircle, ArrowRight, ArrowLeft, ShieldCheck, HelpCircle } from "lucide-react";
 import Card from "@/components/ui/Card";
+import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Typography from "@/components/ui/Typography";
@@ -144,12 +145,7 @@ export default function QuizModal({ isOpen, onClose, serviceContext }: QuizModal
     return createPortal(
       <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 sm:p-6 pb-safe">
         {/* Overlay */}
-        <div 
-          className={`absolute inset-0 bg-slate-900/40 backdrop-blur-md transition-opacity duration-300 ease-out ${
-            isVisible ? "opacity-100" : "opacity-0"
-          }`}
-          onClick={onClose}
-        ></div>
+        <ModalOverlay isVisible={isVisible} onClick={onClose} />
   
         {/* Modal */}
         <div 

@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { 
   CrmTaskItem, 
   TasksViewMode, 
-  TaskStage 
+  TaskStage,
+  TeamMemberSimple
 } from "../_types/taskTypes";
 import TasksTabBar from "./TasksTabBar";
+import { TasksKpiHeader } from "./TasksKpiHeader";
 import TasksAgendaView from "./views/TasksAgendaView";
 import TasksKanbanView from "./views/TasksKanbanView";
 import TasksCalendarView from "./views/TasksCalendarView";
@@ -16,12 +18,14 @@ import TasksCalendarView from "./views/TasksCalendarView";
 // Ленивые модальные окна
 const TaskQuickCreateModal = dynamic(() => import("./TaskQuickCreateModal"), { ssr: false });
 const TaskExpenseModal = dynamic(() => import("./TaskExpenseModal"), { ssr: false });
+const TaskDetailModal = dynamic(() => import("./TaskDetailModal"), { ssr: false });
 
 interface TasksDashboardProps {
   tasks: CrmTaskItem[];
   leads: { id: string; name: string; phone: string; address?: string | null }[];
   accounts: { id: string; name: string; balance: number }[];
   categories: { id: string; name: string }[];
+  teamMembers?: TeamMemberSimple[];
 }
 
 export default function TasksDashboard({
@@ -29,6 +33,7 @@ export default function TasksDashboard({
   leads = [],
   accounts = [],
   categories = [],
+  teamMembers = [],
 }: TasksDashboardProps) {
   const router = useRouter();
 
@@ -38,6 +43,37 @@ export default function TasksDashboard({
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [createDefaultStage, setCreateDefaultStage] = useState<TaskStage>("GENERAL");
   const [expenseTask, setExpenseTask] = useState<CrmTaskItem | null>(null);
+  const [detailTask, setDetailTask] = useState<CrmTaskItem | null>(null);
+
+  // Сводные KPI метрики центра задач O(N)
+  const stats = useMemo(() => {
+    let active = 0;
+    let inProgress = 0;
+    let urgent = 0;
+    let completed = 0;
+
+    const now = Date.now();
+
+    for (const t of tasks) {
+      if (t.status === "DONE") {
+        completed++;
+        continue;
+      }
+
+      active++;
+      if (t.status === "IN_PROGRESS") {
+        inProgress++;
+      }
+
+      const dueTime = t.dueDate ? new Date(t.dueDate).getTime() : null;
+      const isOverdue = dueTime !== null && dueTime < now;
+      if (t.priority === "URGENT" || isOverdue) {
+        urgent++;
+      }
+    }
+
+    return { active, inProgress, urgent, completed };
+  }, [tasks]);
 
   const handleRefresh = useCallback(() => {
     router.refresh();
@@ -52,6 +88,10 @@ export default function TasksDashboard({
     setExpenseTask(task);
   }, []);
 
+  const handleOpenDetailModal = useCallback((task: CrmTaskItem) => {
+    setDetailTask(task);
+  }, []);
+
   const handleCloseCreateModal = useCallback(() => {
     setIsCreateOpen(false);
   }, []);
@@ -60,8 +100,15 @@ export default function TasksDashboard({
     setExpenseTask(null);
   }, []);
 
+  const handleCloseDetailModal = useCallback(() => {
+    setDetailTask(null);
+  }, []);
+
   return (
     <div className="space-y-4 max-w-7xl mx-auto pb-16">
+      {/* ── СВОДКА И KPI ЦЕХА ── */}
+      <TasksKpiHeader stats={stats} />
+
       {/* ── ТАБ-БАР РЕЖИМОВ ПЛАНИРОВАНИЯ ── */}
       <TasksTabBar
         currentTab={viewMode}
@@ -76,7 +123,9 @@ export default function TasksDashboard({
       {viewMode === "AGENDA" && (
         <TasksAgendaView
           tasks={tasks}
+          teamMembers={teamMembers}
           onOpenExpenseModal={handleOpenExpenseModal}
+          onOpenDetailModal={handleOpenDetailModal}
           onRefresh={handleRefresh}
         />
       )}
@@ -85,8 +134,10 @@ export default function TasksDashboard({
       {viewMode === "KANBAN" && (
         <TasksKanbanView
           tasks={tasks}
+          teamMembers={teamMembers}
           onOpenExpenseModal={handleOpenExpenseModal}
           onOpenQuickCreate={handleOpenCreateForStage}
+          onOpenDetailModal={handleOpenDetailModal}
           onRefresh={handleRefresh}
         />
       )}
@@ -95,8 +146,22 @@ export default function TasksDashboard({
       {viewMode === "CALENDAR" && (
         <TasksCalendarView
           tasks={tasks}
+          teamMembers={teamMembers}
           onOpenExpenseModal={handleOpenExpenseModal}
+          onOpenDetailModal={handleOpenDetailModal}
           onRefresh={handleRefresh}
+        />
+      )}
+
+      {/* ── ЛЕНИВАЯ МОДАЛКА КАРТОЧКИ ЗАДАЧИ ── */}
+      {detailTask && (
+        <TaskDetailModal
+          isOpen={Boolean(detailTask)}
+          onClose={handleCloseDetailModal}
+          task={detailTask}
+          teamMembers={teamMembers}
+          onOpenExpenseModal={handleOpenExpenseModal}
+          onSuccess={handleRefresh}
         />
       )}
 
@@ -106,6 +171,7 @@ export default function TasksDashboard({
           isOpen={isCreateOpen}
           onClose={handleCloseCreateModal}
           leads={leads}
+          teamMembers={teamMembers}
           defaultStage={createDefaultStage}
           onSuccess={handleRefresh}
         />

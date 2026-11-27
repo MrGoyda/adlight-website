@@ -11,6 +11,9 @@ import {
   Trash2, 
   ExternalLink,
   Layers,
+  MapPin,
+  Briefcase,
+  Sparkles,
 } from "lucide-react";
 import { triggerHaptic } from "@/lib/haptics";
 import { toast } from "@/lib/toast";
@@ -26,6 +29,7 @@ import {
   TaskPriority 
 } from "../_types/taskTypes";
 import { TASKS_DICTIONARY } from "../_data/tasksDictionary";
+import { STAGE_CONFIG, PRIORITY_CONFIG } from "../_data/stageConfig";
 
 interface TaskCardProps {
   task: CrmTaskItem;
@@ -33,23 +37,6 @@ interface TaskCardProps {
   onOpenDetailModal?: (task: CrmTaskItem) => void;
   onRefresh: () => void;
 }
-
-const STAGE_COLORS: Record<TaskStage, { bg: string; text: string; border: string }> = {
-  MEASUREMENT: { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" },
-  SUPPLY: { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
-  PRODUCTION: { bg: "bg-purple-50", text: "text-purple-700", border: "border-purple-200" },
-  ASSEMBLY: { bg: "bg-indigo-50", text: "text-indigo-700", border: "border-indigo-200" },
-  INSTALLATION: { bg: "bg-orange-50", text: "text-orange-700", border: "border-orange-200" },
-  HANDOVER: { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" },
-  GENERAL: { bg: "bg-slate-100", text: "text-slate-700", border: "border-slate-200" },
-};
-
-const PRIORITY_BADGES: Record<TaskPriority, { text: string; dot: string }> = {
-  URGENT: { text: "text-rose-700 bg-rose-50 border-rose-200", dot: "bg-rose-500" },
-  HIGH: { text: "text-orange-700 bg-orange-50 border-orange-200", dot: "bg-orange-500" },
-  NORMAL: { text: "text-slate-700 bg-slate-50 border-slate-200", dot: "bg-slate-400" },
-  LOW: { text: "text-slate-500 bg-slate-50 border-slate-200", dot: "bg-slate-300" },
-};
 
 function TaskCardComponent({
   task,
@@ -76,8 +63,9 @@ function TaskCardComponent({
   }, [task.subtasks]);
 
   const isDone = currentStatus === "DONE";
-  const stageStyle = STAGE_COLORS[task.stage] || STAGE_COLORS.GENERAL;
-  const priorityStyle = PRIORITY_BADGES[task.priority] || PRIORITY_BADGES.NORMAL;
+  const stageMeta = STAGE_CONFIG[task.stage] || STAGE_CONFIG.GENERAL;
+  const StageIcon = stageMeta.icon;
+  const priorityStyle = PRIORITY_CONFIG[task.priority] || PRIORITY_CONFIG.NORMAL;
 
   // Проверка просроченности
   const dueDateObj = task.dueDate ? new Date(task.dueDate) : null;
@@ -185,13 +173,16 @@ function TaskCardComponent({
                 onClick={(e) => e.stopPropagation()}
                 className="inline-flex items-center gap-1 text-[11px] font-bold text-orange-600 hover:text-orange-700 hover:underline max-w-[200px] truncate"
               >
-                <span>📦 {task.lead.name}</span>
-                <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                <Briefcase className="w-3 h-3 shrink-0" />
+                <span className="truncate">{task.lead.name}</span>
+                <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-70" />
               </a>
 
               {task.lead.address && (
-                <span className="text-[10px] text-slate-400 font-medium truncate max-w-[180px]">
-                  • 📍 {task.lead.address}
+                <span className="inline-flex items-center gap-1 text-[10px] text-slate-400 font-medium truncate max-w-[180px]">
+                  <span>•</span>
+                  <MapPin className="w-2.5 h-2.5 shrink-0 text-slate-400" />
+                  <span className="truncate">{task.lead.address}</span>
                 </span>
               )}
             </div>
@@ -215,9 +206,10 @@ function TaskCardComponent({
       <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-extrabold pt-1">
         {/* Этап производства */}
         <span
-          className={`px-2 py-0.5 rounded-full border ${stageStyle.bg} ${stageStyle.text} ${stageStyle.border}`}
+          className={`px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${stageMeta.badgeBg} ${stageMeta.badgeText} ${stageMeta.badgeBorder}`}
         >
-          {dict.kanbanStages[task.stage] || task.stage}
+          <StageIcon className="w-2.5 h-2.5" />
+          <span>{dict.kanbanStages[task.stage] || task.stage}</span>
         </span>
 
         {/* Приоритет */}
@@ -229,7 +221,15 @@ function TaskCardComponent({
         )}
 
         {/* Ответственный */}
-        {task.assignee ? (
+        {task.assigneeUser ? (
+          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 flex items-center gap-1 font-bold">
+            <span
+              style={{ backgroundColor: task.assigneeUser.color || "#ea580c" }}
+              className="w-1.5 h-1.5 rounded-full shrink-0"
+            />
+            <span>{task.assigneeUser.name}</span>
+          </span>
+        ) : task.assignee ? (
           <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 flex items-center gap-1">
             <User className="w-2.5 h-2.5 text-slate-400" />
             {dict.assignees[task.assignee] || task.assignee}
@@ -259,8 +259,9 @@ function TaskCardComponent({
 
         {/* Автоматически сгенерировано */}
         {task.isAutoGenerated && (
-          <span className="px-1.5 py-0.5 rounded-full bg-purple-50 text-purple-600 border border-purple-200/80 text-[9px]">
-            ⚡ Авто
+          <span className="px-1.5 py-0.5 rounded-full bg-purple-50 text-purple-600 border border-purple-200/80 text-[9px] inline-flex items-center gap-1">
+            <Sparkles className="w-2.5 h-2.5 text-purple-600" />
+            <span>Авто</span>
           </span>
         )}
       </div>

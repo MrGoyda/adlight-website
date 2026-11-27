@@ -1,12 +1,15 @@
 import React from "react";
 import { Metadata } from "next";
 import { COMPANY_NAP } from "@/dictionaries/common";
+import { CONTACTS_DICT } from "@/dictionaries/contacts";
+import { SITE_FACTS, SITE_URL } from "@/config/site";
+import { buildLocalBusinessJsonLd } from "@/lib/contactsSchema";
 import { constructMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = constructMetadata({
   title: `Контакты ${COMPANY_NAP.name} | Наружная реклама в г. ${COMPANY_NAP.locality}`,
-  description: `Контакты компании ${COMPANY_NAP.name} в г. ${COMPANY_NAP.locality}. Адрес производства: ${COMPANY_NAP.address}. Телефон отдела продаж: ${COMPANY_NAP.phone}. Пишите в WhatsApp/Telegram 24/7. Реквизиты: ${COMPANY_NAP.owner}`,
-  canonicalUrl: "https://adlight.kz/contacts",
+  description: `Контакты компании ${COMPANY_NAP.name} в г. ${COMPANY_NAP.locality}. Цех: ${COMPANY_NAP.address}, офис продаж: ${COMPANY_NAP.officeAddress}. Телефон: ${COMPANY_NAP.phone}. Реквизиты: ${COMPANY_NAP.owner}.`,
+  canonicalUrl: `${SITE_URL}/contacts`,
   image: "/images/pages/contacts-preview.png",
   keywords: [
     "контакты adlight",
@@ -15,8 +18,9 @@ export const metadata: Metadata = constructMetadata({
     "ИП Гойденко",
     "где заказать вывеску астана",
     "производство рекламы аспара 7",
-    "сарыаркинский район вывески"
-  ]
+    "офис adlight култобе 11",
+    "сарыаркинский район вывески",
+  ],
 });
 
 export default function ContactsLayout({
@@ -24,116 +28,131 @@ export default function ContactsLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // Микроразметка Schema.org для локального бизнеса (LocalBusiness)
+  const baseBusiness = buildLocalBusinessJsonLd();
+
   const businessSchema = {
-    "@context": "https://schema.org",
-    "@type": "LocalBusiness",
-    "@id": "https://adlight.kz/#local-business",
-    "name": COMPANY_NAP.name,
-    "alternateName": "Рекламно-производственная компания ADLight",
-    "image": [
-      "https://adlight.kz/logo.png",
-      "https://adlight.kz/images/pages/contacts-preview.png"
+    ...baseBusiness,
+    alternateName: "Рекламно-производственная компания ADLight",
+    legalName: COMPANY_NAP.owner,
+    taxID: COMPANY_NAP.iin,
+    foundingDate: String(SITE_FACTS.foundedYear),
+    image: [
+      `${SITE_URL}/adlight-logo-full.webp`,
+      `${SITE_URL}/images/pages/contacts-preview.png`,
     ],
-    "telephone": COMPANY_NAP.phoneRaw,
-    "email": COMPANY_NAP.emailPersonal,
-    "url": "https://adlight.kz/contacts",
-    "priceRange": "₸₸",
-    "currenciesAccepted": "KZT",
-    "paymentAccepted": "Cash, Credit Card, Bank Transfer",
-    "address": {
-      "@type": "PostalAddress",
-      "streetAddress": COMPANY_NAP.address.replace(`${COMPANY_NAP.locality}, `, "").replace(`г. ${COMPANY_NAP.locality}, `, ""),
-      "addressLocality": COMPANY_NAP.locality,
-      "addressRegion": "Сарыаркинский район",
-      "postalCode": "010000",
-      "addressCountry": "KZ"
-    },
-    "geo": {
-      "@type": "GeoCoordinates",
-      "latitude": COMPANY_NAP.coordinates.latitude,
-      "longitude": COMPANY_NAP.coordinates.longitude
-    },
-    "openingHoursSpecification": [
+    email: COMPANY_NAP.emailPersonal,
+    url: `${SITE_URL}/contacts`,
+    hasMap: [COMPANY_NAP.maps.googleSearch, COMPANY_NAP.maps.gisWorkshop],
+    priceRange: "₸₸",
+    currenciesAccepted: "KZT",
+    paymentAccepted: "Cash, Credit Card, Bank Transfer",
+    contactPoint: [
       {
-        "@type": "OpeningHoursSpecification",
-        "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-        "opens": "09:00",
-        "closes": "18:00"
+        "@type": "ContactPoint",
+        telephone: COMPANY_NAP.phoneRaw,
+        email: COMPANY_NAP.emailPersonal,
+        contactType: "sales",
+        areaServed: "KZ",
+        availableLanguage: ["Russian", "Kazakh"],
       },
       {
-        "@type": "OpeningHoursSpecification",
-        "dayOfWeek": "Saturday",
-        "opens": "09:00",
-        "closes": "14:00"
-      }
+        "@type": "ContactPoint",
+        contactType: "customer support",
+        url: COMPANY_NAP.socials.whatsapp,
+        areaServed: "KZ",
+        availableLanguage: ["Russian", "Kazakh"],
+      },
     ],
-    "sameAs": [
+    department: [
+      {
+        "@type": "LocalBusiness",
+        name: "ADLight — Производственный цех",
+        telephone: COMPANY_NAP.phoneRaw,
+        hasMap: COMPANY_NAP.maps.gisWorkshop,
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: "ул. Аспара 7",
+          addressLocality: COMPANY_NAP.locality,
+          addressRegion: "Сарыаркинский район",
+          postalCode: "010000",
+          addressCountry: "KZ",
+        },
+      },
+      {
+        "@type": "LocalBusiness",
+        name: "ADLight — Офис продаж",
+        telephone: COMPANY_NAP.phoneRaw,
+        hasMap: COMPANY_NAP.maps.gisOffice,
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: "пер. Култобе, 11",
+          addressLocality: COMPANY_NAP.locality,
+          postalCode: "010000",
+          addressCountry: "KZ",
+        },
+      },
+    ],
+    sameAs: [
       COMPANY_NAP.socials.instagram,
       COMPANY_NAP.socials.whatsapp,
-      COMPANY_NAP.socials.telegram
+      COMPANY_NAP.socials.telegram,
     ],
-    "areaServed": {
+    areaServed: {
       "@type": "AdministrativeArea",
-      "name": "Казахстан"
-    }
+      name: "Казахстан",
+    },
   };
 
-  // Микроразметка BreadcrumbList для хлебных крошек
+  const contactPageSchema = {
+    "@context": "https://schema.org",
+    "@type": "ContactPage",
+    "@id": `${SITE_URL}/contacts/#webpage`,
+    url: `${SITE_URL}/contacts`,
+    name: `Контакты ${COMPANY_NAP.name} — Астана`,
+    inLanguage: "ru-RU",
+    mainEntity: {
+      "@id": `${SITE_URL}/#localbusiness`,
+    },
+  };
+
   const breadcrumbsSchema = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
-    "itemListElement": [
+    itemListElement: [
       {
         "@type": "ListItem",
-        "position": 1,
-        "name": "Главная",
-        "item": "https://adlight.kz"
+        position: 1,
+        name: "Главная",
+        item: SITE_URL,
       },
       {
         "@type": "ListItem",
-        "position": 2,
-        "name": "Контакты",
-        "item": "https://adlight.kz/contacts"
-      }
-    ]
+        position: 2,
+        name: "Контакты",
+        item: `${SITE_URL}/contacts`,
+      },
+    ],
   };
 
-  // Микроразметка FAQPage для вопросов ИИ и Google
   const faqSchema = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    "mainEntity": [
-      {
-        "@type": "Question",
-        "name": "Работает ли ADLight с юридическими лицами и как производится оплата?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Да, мы работаем как с физическими, так и с юридическими лицами по всему Казахстану. Оплата принимается наличным расчетом, банковскими картами и безналичным переводом на расчетный счет ИП Гойденко Е.И. Предоставляем полный пакет закрывающих документов."
-        }
+    mainEntity: CONTACTS_DICT.faq.items.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.a,
       },
-      {
-        "@type": "Question",
-        "name": "Нужно ли договариваться о визите в цех заранее?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Да, мы рекомендуем согласовать время визита с менеджером отдела продаж по телефону. Это необходимо, чтобы наш ведущий технолог был на месте, подготовил для вас образцы материалов (акрила, жидкого акрила, светодиодов) и уделил вам максимум времени."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Осуществляете ли вы доставку и монтаж вывесок в других регионах?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Наш цех находится в Астане (ул. Аспара 7), где мы выполняем полный цикл производства и монтажа. Доставку готовых рекламных конструкций осуществляем во все регионы Казахстана надежными транспортными компаниями с жесткой обрешеткой."
-        }
-      }
-    ]
+    })),
   };
 
   return (
     <>
-      {/* Серверный рендеринг структурированных данных для SEO и AI */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(contactPageSchema) }}
+      />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(businessSchema) }}

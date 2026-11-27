@@ -6,7 +6,7 @@ export const runtime = 'edge';
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { eventName, eventData = {}, clientId, fbp } = body;
+    const { eventName, eventData = {}, clientId, fbp, fbc, eventSourceUrl } = body;
 
     // Реальный IP и User-Agent пользователя (критично для GA4 геопозиции и Meta)
     const ip =
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
                 params: {
                   ...eventData,
                   engagement_time_msec: '1',
-                  debug_mode: 1,
+                  ...(process.env.NODE_ENV !== 'production' ? { debug_mode: 1 } : {}),
                 },
               },
             ],
@@ -79,11 +79,13 @@ export async function POST(request: Request) {
                 event_name: metaEventName,
                 event_time: Math.floor(Date.now() / 1000),
                 event_id: `${eventName}_${Date.now()}`, // Дедупликация
+                event_source_url: eventSourceUrl || (eventData?.page_location as string) || undefined,
                 user_data: {
                   client_ip_address: ip,
                   client_user_agent: userAgent,
-                  // fbp берётся из куки _fbp (если пользователь ранее видел пиксель)
+                  // fbp / fbc для точной атрибуции Meta Ads
                   ...(fbp ? { fbp } : {}),
+                  ...(fbc ? { fbc } : {}),
                 },
                 custom_data: eventData,
                 action_source: 'website',

@@ -3,12 +3,14 @@
 import { prisma } from "@/lib/prisma";
 import { EstimateItemType, InventoryUnit } from "@prisma/client";
 import { DEFAULT_WORK_OPERATIONS } from "../pricing/_data/pricingDictionary";
+import { requireActiveUser } from "@/lib/currentUser";
 
 /**
  * Получить все доступные виды работ (с авто-инициализацией стандартного каталога)
  */
 export async function getWorkOperations(type?: EstimateItemType) {
   try {
+    await requireActiveUser();
     let operations = await prisma.workOperation.findMany({
       where: type ? { type } : undefined,
       orderBy: { name: "asc" },
@@ -57,6 +59,7 @@ export async function saveWorkOperation(data: {
   defaultPrice?: number;
 }) {
   try {
+    await requireActiveUser();
     const trimmedName = data.name.trim();
     if (!trimmedName) {
       return { error: "Название операции не может быть пустым" };

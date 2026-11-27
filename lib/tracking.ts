@@ -35,12 +35,33 @@ export const getClientId = (): string => {
   }
 };
 
-// ─── Читаем куку _fbp (если Meta Pixel был ранее) ─────────────────────────────
+// ─── Читаем куку _fbp / _fbc или fbclid из URL ────────────────────────────────
 const getFbp = (): string => {
   if (typeof document === 'undefined') return '';
   try {
     const match = document.cookie.match(/(?:^|;\s*)_fbp=([^;]+)/);
     return match ? match[1] : '';
+  } catch {
+    return '';
+  }
+};
+
+const getFbc = (): string => {
+  if (typeof window === 'undefined') return '';
+  try {
+    const cookieMatch = document.cookie.match(/(?:^|;\s*)_fbc=([^;]+)/);
+    if (cookieMatch?.[1]) return cookieMatch[1];
+
+    const stored = sessionStorage.getItem('adlight_fbc');
+    if (stored) return stored;
+
+    const fbclid = new URLSearchParams(window.location.search).get('fbclid');
+    if (fbclid) {
+      const fbc = `fb.1.${Date.now()}.${fbclid}`;
+      sessionStorage.setItem('adlight_fbc', fbc);
+      return fbc;
+    }
+    return '';
   } catch {
     return '';
   }
@@ -66,6 +87,8 @@ export const trackEvent = (
     eventData: { ...eventData, ...utm },
     clientId: getClientId(),
     fbp: getFbp(),
+    fbc: getFbc(),
+    eventSourceUrl: window.location.href,
   };
 
   // 1. Клиентская отправка через gtag.js (чтобы клик мгновенно виден в GA4 DebugView)
@@ -74,7 +97,7 @@ export const trackEvent = (
       (window as any).gtag('event', eventName, {
         ...eventData,
         ...utm,
-        debug_mode: true,
+        ...(process.env.NODE_ENV !== 'production' ? { debug_mode: true } : {}),
       });
     }
   } catch (e) {

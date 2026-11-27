@@ -44,7 +44,7 @@ export default function Button({
   // WHY: Replaced framer-motion motion.button/motion.div with native CSS transitions.
   // GPU-accelerated CSS transforms have zero JS overhead, removing ~270KB framer-motion
   // from the critical initial JS bundle — directly improves mobile Time-to-Interactive.
-  const baseStyles = "relative overflow-hidden group inline-flex items-center justify-center font-sans rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/50 disabled:opacity-50 disabled:cursor-not-allowed select-none transition-all duration-200 ease-out hover:-translate-y-[2px] hover:scale-[1.02] active:scale-[0.97] active:translate-y-0";
+  const baseStyles = "relative overflow-hidden group inline-flex items-center justify-center font-sans rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/50 disabled:opacity-50 disabled:cursor-not-allowed select-none transition-[transform,background-color,border-color,color,box-shadow] duration-200 ease-out hover:-translate-y-[2px] hover:scale-[1.02] active:scale-[0.97] active:translate-y-0";
 
   const variants = {
     solid: "bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-extrabold shadow-lg shadow-orange-950/15 border border-orange-500/20",
@@ -53,7 +53,7 @@ export default function Button({
     ghost: "bg-transparent hover:bg-slate-800 text-slate-400 hover:text-white font-bold border border-transparent",
     glass: "bg-slate-900/40 border border-slate-700/50 text-slate-200 hover:text-white font-bold backdrop-blur-apple hover:border-slate-500/50",
     lightOutline: "bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 font-medium border border-slate-200 hover:border-slate-300 shadow-sm shadow-slate-100/40",
-    lightGlass: "bg-slate-100/70 hover:bg-slate-100/90 text-slate-700 hover:text-slate-900 font-medium border border-slate-200/80 hover:border-slate-300/80 backdrop-blur-md shadow-sm",
+    lightGlass: "bg-slate-100/90 hover:bg-slate-100 text-slate-700 hover:text-slate-900 font-medium border border-slate-200/80 hover:border-slate-300/80 shadow-sm",
   };
 
   const sizes = {

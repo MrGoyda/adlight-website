@@ -1,9 +1,9 @@
 import { MetadataRoute } from 'next';
-import { PROJECTS } from '@/lib/projectsData';
+import { getPublishedPortfolioItems } from '@/lib/portfolioDb';
 import { SERVICES_DETAILS } from '@/dictionaries/services/service-details';
-import { volumeLettersCatalog } from '@/lib/volumeLettersData';
+import { VOLUME_LETTERS_CATALOG } from '@/dictionaries/services/volume-letters';
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://adlight.kz'; // Твой реальный домен
 
   // 1. Статические страницы (Общие)
@@ -27,7 +27,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   );
 
   // 3. Узкие специализации
-  const subServices = volumeLettersCatalog.map(
+  const subServices = VOLUME_LETTERS_CATALOG.map(
     (item) => `/services/volume-letters/${item.slug}`
   );
 
@@ -53,13 +53,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     })),
   ];
 
-  // 4. Динамические маршруты (Кейсы портфолио)
-  // Проверка на случай, если PROJECTS пустой или undefined
-  const projectRoutes = (PROJECTS || []).map((project) => ({
+  // 4. Динамические маршруты (Кейсы портфолио из БД)
+  const publishedProjects = await getPublishedPortfolioItems();
+  const projectRoutes = publishedProjects.map((project) => ({
     url: `${baseUrl}/portfolio/${project.slug}`,
-    // Важно: Если у проекта есть дата, используем её. Если нет — текущую.
     lastModified: project.date ? new Date(project.date) : new Date(),
-    changeFrequency: 'monthly' as const, // Кейсы меняются редко после публикации
+    changeFrequency: 'monthly' as const,
     priority: 0.7,
   }));
 

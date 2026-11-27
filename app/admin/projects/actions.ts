@@ -2,13 +2,15 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { ProjectStatus } from "@prisma/client";
+import { ProjectStatus, UserRole } from "@prisma/client";
+import { requireActiveUser, requireUserWithRole } from "@/lib/currentUser";
 
 /**
  * Обновление статуса или заметок проекта
  */
 export async function updateProjectData(projectId: string, rawJson: string) {
   try {
+    await requireActiveUser();
     const data = JSON.parse(rawJson) as {
       title?: string;
       status?: ProjectStatus;
@@ -40,6 +42,7 @@ export async function updateProjectData(projectId: string, rawJson: string) {
  */
 export async function deleteProject(projectId: string) {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     await prisma.project.delete({
       where: { id: projectId },
     });

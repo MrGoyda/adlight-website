@@ -1,0 +1,208 @@
+import { PortfolioStatus } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { PROJECTS, Project, ProjectCategory } from "@/lib/projectsData";
+import { mapStaticPortfolioFallback } from "@/lib/portfolioUtils";
+
+export interface PublicPortfolioProject extends Project {
+  isFeatured: boolean;
+  priceFrom?: number | null;
+  priceExact?: number | null;
+  priceLabel?: string | null;
+  showPrice: boolean;
+  instagramUrl?: string | null;
+  instagramCtaText?: string | null;
+}
+
+function mapDbRecordToPublicProject(record: {
+  id: string;
+  title: string;
+  slug: string;
+  date: Date;
+  coverImage: string;
+  seoAlt: string | null;
+  categories: string[];
+  description: string;
+  location: string | null;
+  completionTime: string | null;
+  challenge: string | null;
+  process: string | null;
+  solution: string | null;
+  techSpecs: unknown;
+  videoUrl: string | null;
+  gallery: string[];
+  relatedServiceSlug: string | null;
+  isFeatured: boolean;
+  priceFrom: number | null;
+  priceExact: number | null;
+  priceLabel: string | null;
+  showPrice: boolean;
+  instagramUrl: string | null;
+  instagramCtaText: string | null;
+}): PublicPortfolioProject {
+  const isoDate = record.date.toISOString().slice(0, 10);
+  const rawSpecs = (record.techSpecs || {}) as Partial<Project["techSpecs"]>;
+
+  return {
+    id: record.id,
+    title: record.title,
+    slug: record.slug,
+    date: isoDate,
+    year: String(record.date.getFullYear()),
+    image: record.coverImage,
+    seoAlt: record.seoAlt || `${record.title} — наружная реклама ADLight Астана`,
+    categories: (record.categories as ProjectCategory[]) || ["letters"],
+    description: record.description,
+    location: record.location || undefined,
+    completionTime: record.completionTime || undefined,
+    challenge: record.challenge || "",
+    process: record.process || undefined,
+    solution: record.solution || "",
+    techSpecs: {
+      face: rawSpecs.face || "Акрил светорассеивающий",
+      body: rawSpecs.body || "ПВХ / Алюмокомпозит",
+      light: rawSpecs.light || "Светодиодные модули IP67",
+      mount: rawSpecs.mount || "Скрытый металлокаркас",
+      warranty: rawSpecs.warranty || "24 месяца",
+    },
+    videoUrl: record.videoUrl || undefined,
+    gallery: record.gallery?.length ? record.gallery : [record.coverImage],
+    relatedServiceSlug: record.relatedServiceSlug || undefined,
+    isFeatured: record.isFeatured,
+    priceFrom: record.priceFrom,
+    priceExact: record.priceExact,
+    priceLabel: record.priceLabel,
+    showPrice: record.showPrice,
+    instagramUrl: record.instagramUrl,
+    instagramCtaText: record.instagramCtaText,
+  };
+}
+
+function mapStaticFallback(): PublicPortfolioProject[] {
+  return mapStaticPortfolioFallback();
+}
+
+export async function getPublishedPortfolioItems(): Promise<PublicPortfolioProject[]> {
+  try {
+    const records = await prisma.portfolioItem.findMany({
+      where: { status: PortfolioStatus.PUBLISHED },
+      orderBy: [{ sortOrder: "asc" }, { date: "desc" }],
+    });
+
+    if (!records.length) {
+      return mapStaticFallback();
+    }
+
+    return records.map(mapDbRecordToPublicProject);
+  } catch (error) {
+    console.error("[getPublishedPortfolioItems] Fallback to static:", error);
+    return mapStaticFallback();
+  }
+}
+
+export async function getFeaturedPortfolioItems(limit = 10): Promise<PublicPortfolioProject[]> {
+  try {
+    const records = await prisma.portfolioItem.findMany({
+      where: {
+        status: PortfolioStatus.PUBLISHED,
+      },
+      orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }, { date: "desc" }],
+      take: limit,
+    });
+
+    if (!records.length) {
+      return mapStaticFallback().slice(0, limit);
+    }
+
+    return records.map(mapDbRecordToPublicProject);
+  } catch (error) {
+    console.error("[getFeaturedPortfolioItems] Fallback to static:", error);
+    return mapStaticFallback().slice(0, limit);
+  }
+}
+
+export async function getPublishedPortfolioBySlug(
+  slug: string
+): Promise<PublicPortfolioProject | null> {
+  try {
+    const record = await prisma.portfolioItem.findFirst({
+      where: {
+        slug,
+        status: PortfolioStatus.PUBLISHED,
+      },
+    });
+
+    if (record) {
+      return mapDbRecordToPublicProject(record);
+    }
+
+    const staticMatch = PROJECTS.find((p) => p.slug === slug);
+    return staticMatch
+      ? { ...staticMatch, isFeatured: false, showPrice: false }
+      : null;
+  } catch (error) {
+    console.error("[getPublishedPortfolioBySlug] Fallback to static:", error);
+    const staticMatch = PROJECTS.find((p) => p.slug === slug);
+    return staticMatch
+      ? { ...staticMatch, isFeatured: false, showPrice: false }
+      : null;
+  }
+}
+
+export interface HomepagePortfolioData {
+  projects: PublicPortfolioProject[];
+  reelsProjects: PublicPortfolioProject[];
+  totalCount: number;
+}
+
+/**
+ * Оптимизированная выборка для главной страницы:
+ * защищает SSR и RSC-payload от раздувания при 300–500+ проектах в БД.
+ */
+export async function getHomepagePortfolioData(
+  limit = 24,
+  reelsLimit = 10
+): Promise<HomepagePortfolioData> {
+  try {
+    const [records, reelsRecords, totalCount] = await Promise.all([
+      prisma.portfolioItem.findMany({
+        where: { status: PortfolioStatus.PUBLISHED },
+        orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }, { date: "desc" }],
+        take: limit,
+      }),
+      prisma.portfolioItem.findMany({
+        where: {
+          status: PortfolioStatus.PUBLISHED,
+          instagramUrl: { not: null },
+        },
+        orderBy: [{ sortOrder: "asc" }, { date: "desc" }],
+        take: reelsLimit,
+      }),
+      prisma.portfolioItem.count({
+        where: { status: PortfolioStatus.PUBLISHED },
+      }),
+    ]);
+
+    if (!records.length) {
+      const fallback = mapStaticFallback();
+      return {
+        projects: fallback.slice(0, limit),
+        reelsProjects: fallback.filter((p) => Boolean(p.instagramUrl)).slice(0, reelsLimit),
+        totalCount: fallback.length,
+      };
+    }
+
+    return {
+      projects: records.map(mapDbRecordToPublicProject),
+      reelsProjects: reelsRecords.map(mapDbRecordToPublicProject),
+      totalCount,
+    };
+  } catch (error) {
+    console.error("[getHomepagePortfolioData] Fallback to static:", error);
+    const fallback = mapStaticFallback();
+    return {
+      projects: fallback.slice(0, limit),
+      reelsProjects: fallback.filter((p) => Boolean(p.instagramUrl)).slice(0, reelsLimit),
+      totalCount: fallback.length,
+    };
+  }
+}

@@ -9,6 +9,7 @@ import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Typography from "@/components/ui/Typography";
+import { ModalOverlay } from "@/components/ui/ModalOverlay";
 
 import { lockScroll, unlockScroll } from "@/lib/scroll-lock";
 import { SITE_PRICES_NUMERIC, formatPrice, SITE_CONTACTS } from "@/config/site";
@@ -314,13 +315,7 @@ export default function CalculatePriceModal({ isOpen, onClose, source }: Calcula
       ref={modalRef}
     >
       {/* Overlay */}
-      <div 
-        className={`absolute inset-0 bg-slate-900/40 backdrop-blur-md transition-opacity duration-300 ease-out ${
-          isVisible ? "opacity-100" : "opacity-0"
-        }`}
-        onClick={onClose}
-        aria-hidden="true"
-      ></div>
+      <ModalOverlay isVisible={isVisible} onClick={onClose} />
 
       {/* Modal Window */}
       <div 

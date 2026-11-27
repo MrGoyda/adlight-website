@@ -30,6 +30,15 @@ async function sendTelegramMessage(
 
 export async function POST(req: Request) {
   try {
+    const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+    if (webhookSecret) {
+      const incomingSecret = req.headers.get("x-telegram-bot-api-secret-token");
+      if (incomingSecret !== webhookSecret) {
+        console.warn("[Telegram Webhook] Unauthorized attempt with invalid secret token");
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+    }
+
     const body = await req.json();
     const botToken = process.env.TELEGRAM_BOT_TOKEN;
 

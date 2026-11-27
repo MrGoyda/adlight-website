@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { EstimateItemType, InventoryUnit } from "@prisma/client";
+import { requireActiveUser } from "@/lib/currentUser";
 
 export async function createWarehouseItem(data: {
   name: string;
@@ -13,6 +14,7 @@ export async function createWarehouseItem(data: {
   minStock?: number;
 }) {
   try {
+    await requireActiveUser();
     const newItem = await prisma.warehouseItem.create({
       data: {
         name: data.name,
@@ -47,6 +49,7 @@ export async function createWarehouseItem(data: {
 
 export async function getWarehouseItems() {
   try {
+    await requireActiveUser();
     const items = await prisma.warehouseItem.findMany({
       orderBy: { name: "asc" },
     });
@@ -71,6 +74,7 @@ export async function saveLeadEstimate(
   estimateId?: string | null
 ) {
   try {
+    await requireActiveUser();
     const result = await prisma.$transaction(async (tx) => {
       let estimate = null;
 
@@ -144,6 +148,7 @@ export async function saveLeadEstimate(
 
 export async function linkEstimateToLead(estimateId: string, leadId: string) {
   try {
+    await requireActiveUser();
     const result = await prisma.$transaction(async (tx) => {
       // Проверяем, есть ли уже смета у этого лида
       const existing = await tx.leadEstimate.findUnique({
@@ -185,6 +190,7 @@ export async function linkEstimateToLead(estimateId: string, leadId: string) {
 
 export async function deductEstimateStock(leadId: string) {
   try {
+    await requireActiveUser();
     const result = await prisma.$transaction(async (tx) => {
       const estimate = await tx.leadEstimate.findUnique({
         where: { leadId },

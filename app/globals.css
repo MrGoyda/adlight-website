@@ -127,4 +127,139 @@ html, body {
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(100, 116, 139, 0.5);
+}
+
+/* Бесконечная лента портфолио (60 FPS GPU) */
+@keyframes portfolio-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-portfolio-marquee {
+  display: flex;
+  width: max-content;
+  animation: portfolio-marquee var(--marquee-duration, 55s) linear infinite;
+  will-change: transform;
+}
+
+.group\/marquee:hover .animate-portfolio-marquee {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-portfolio-marquee {
+    animation: none;
+  }
+}
+
+/* Мягкая пульсация для первого кружка Stories (не выходит далеко за края) */
+@keyframes story-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  75%, 100% {
+    transform: scale(1.28);
+    opacity: 0;
+  }
+}
+
+.animate-story-pulse {
+  animation: story-pulse 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes nudge-x {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}
+
+.animate-nudge-x {
+  animation: nudge-x 1.6s ease-in-out infinite;
+}
+
+/* Плавное появление активной вкладки услуг на чистом CSS */
+@keyframes tab-panel-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-tab-panel {
+  animation: tab-panel-enter 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Каскадная CSS-анимация карточек портфолио при переключении табов без размонтирования DOM */
+@keyframes portfolio-card-enter-a {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes portfolio-card-enter-b {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.portfolio-switch-a > li {
+  animation: portfolio-card-enter-a 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.portfolio-switch-b > li {
+  animation: portfolio-card-enter-b 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.portfolio-switch-a > li:nth-child(2),
+.portfolio-switch-b > li:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.portfolio-switch-a > li:nth-child(3),
+.portfolio-switch-b > li:nth-child(3) {
+  animation-delay: 80ms;
+}
+
+.portfolio-switch-a > li:nth-child(4),
+.portfolio-switch-b > li:nth-child(4) {
+  animation-delay: 120ms;
+}
+
+.portfolio-switch-a > li:nth-child(5),
+.portfolio-switch-b > li:nth-child(5) {
+  animation-delay: 160ms;
+}
+
+.portfolio-switch-a > li:nth-child(n + 6),
+.portfolio-switch-b > li:nth-child(n + 6) {
+  animation-delay: 190ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portfolio-switch-a > li,
+  .portfolio-switch-b > li {
+    animation: none;
+  }
 }

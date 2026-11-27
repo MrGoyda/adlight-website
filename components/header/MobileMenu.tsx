@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { triggerHaptic } from "@/lib/haptics";
+import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useSwipeToClose } from "./mobile-menu/useSwipeToClose";
 import MobileMenuHeader from "./mobile-menu/MobileMenuHeader";
 import MobileMenuNavLinks from "./mobile-menu/MobileMenuNavLinks";
@@ -22,28 +23,11 @@ export default function MobileMenu({
   onClose,
   registerClose,
 }: MobileMenuProps) {
-  const [mounted, setMounted] = useState(false);
   const { drawerRef, handleTouchStart, handleTouchMove, handleTouchEnd } = useSwipeToClose(onClose);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     if (registerClose) registerClose(onClose);
   }, [registerClose, onClose]);
-
-  // Блокировка скролла страницы при открытом меню
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [isOpen]);
 
   // Закрытие по Escape
   useEffect(() => {
@@ -62,7 +46,7 @@ export default function MobileMenu({
     onClose();
   }, [onClose]);
 
-  if (!mounted) return null;
+  if (typeof document === "undefined") return null;
 
   return createPortal(
     <div
@@ -73,19 +57,18 @@ export default function MobileMenu({
       inert={!isOpen ? true : undefined}
     >
       {/* Затемняющий оверлей */}
-      <div
+      <ModalOverlay
+        isVisible={isOpen}
         onClick={() => {
           triggerHaptic("light");
           onClose();
         }}
-        className={`absolute inset-0 bg-slate-900/50 transition-opacity duration-300 ease-out cursor-pointer ${
-          isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
-        }`}
-        aria-hidden="true"
+        className={isOpen ? "pointer-events-auto" : "pointer-events-none"}
       />
 
       {/* Выдвижная шторка */}
       <div
+        id="mobile-navigation-drawer"
         ref={drawerRef}
         role="dialog"
         aria-modal="true"

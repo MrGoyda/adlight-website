@@ -8,25 +8,29 @@ import {
   ExternalLink, 
   Clock, 
   User, 
-  Compass,
+  Compass, 
   AlertTriangle,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Ruler,
+  Truck
 } from "lucide-react";
 import { triggerHaptic } from "@/lib/haptics";
-import { CrmTaskItem } from "../../_types/taskTypes";
+import { CrmTaskItem, TeamMemberSimple } from "../../_types/taskTypes";
 import { TASKS_DICTIONARY } from "../../_data/tasksDictionary";
 
 interface TasksCalendarViewProps {
   tasks: CrmTaskItem[];
+  teamMembers?: TeamMemberSimple[];
   onOpenExpenseModal: (task: CrmTaskItem) => void;
   onOpenDetailModal?: (task: CrmTaskItem) => void;
-  onRefresh: () => void;
+  onRefresh?: () => void;
 }
 
 export default function TasksCalendarView({
   tasks,
   onOpenExpenseModal,
+  onOpenDetailModal,
 }: TasksCalendarViewProps) {
   const dict = TASKS_DICTIONARY;
 
@@ -127,12 +131,12 @@ export default function TasksCalendarView({
         {/* Метрики выездов на день */}
         <div className="flex items-center gap-2 flex-wrap">
           <div className="px-3 py-1.5 rounded-2xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-black flex items-center gap-1.5">
-            <span>📐</span>
+            <Ruler className="w-3.5 h-3.5 text-blue-700" />
             <span>{measurementsCount} {dict.calendar.measurementsCount}</span>
           </div>
 
           <div className="px-3 py-1.5 rounded-2xl bg-orange-50 border border-orange-200 text-orange-800 text-xs font-black flex items-center gap-1.5">
-            <span>🏗️</span>
+            <Truck className="w-3.5 h-3.5 text-orange-700" />
             <span>{installsCount} {dict.calendar.installsCount}</span>
           </div>
         </div>
@@ -150,7 +154,8 @@ export default function TasksCalendarView({
               return (
                 <div
                   key={t.id}
-                  className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/90 shadow-2xs space-y-3 relative flex flex-col justify-between"
+                  onClick={() => onOpenDetailModal?.(t)}
+                  className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/90 shadow-2xs hover:border-slate-300 hover:shadow-xs transition space-y-3 relative flex flex-col justify-between cursor-pointer group"
                 >
                   <div className="space-y-2">
                     {/* Бейджи этапа и времени */}
@@ -174,7 +179,7 @@ export default function TasksCalendarView({
                     </div>
 
                     {/* Название и описание */}
-                    <h4 className="font-black text-sm sm:text-base text-slate-900 leading-snug">
+                    <h4 className="font-black text-sm sm:text-base text-slate-900 leading-snug group-hover:text-orange-600 transition">
                       {t.title}
                     </h4>
 
@@ -200,6 +205,7 @@ export default function TasksCalendarView({
                     {phone && (
                       <a
                         href={`tel:${phone}`}
+                        onClick={(e) => e.stopPropagation()}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-extrabold text-xs transition cursor-pointer active:scale-95 touch-manipulation"
                       >
                         <Phone className="w-3.5 h-3.5 text-emerald-600" />
@@ -212,6 +218,7 @@ export default function TasksCalendarView({
                         href={`https://2gis.kz/search/${encodeURIComponent(t.lead.address)}`}
                         target="_blank"
                         rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 font-extrabold text-xs transition cursor-pointer active:scale-95 touch-manipulation"
                       >
                         <Compass className="w-3.5 h-3.5 text-blue-600" />
@@ -220,10 +227,10 @@ export default function TasksCalendarView({
                       </a>
                     )}
 
-                    {t.assignee && (
-                      <span className="ml-auto text-[11px] font-bold text-slate-400 flex items-center gap-1">
-                        <User className="w-3 h-3" />
-                        {dict.assignees[t.assignee] || t.assignee}
+                    {(t.assigneeUser || t.assignee) && (
+                      <span className="ml-auto text-[11px] font-bold text-slate-500 flex items-center gap-1">
+                        <User className="w-3 h-3 text-slate-400" />
+                        <span>{t.assigneeUser?.name || (t.assignee ? dict.assignees[t.assignee] : "")}</span>
                       </span>
                     )}
                   </div>

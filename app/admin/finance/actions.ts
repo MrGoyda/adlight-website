@@ -5,9 +5,11 @@ import {
   TransactionType, 
   PartnerName, 
   AccountType, 
-  CategoryType 
+  CategoryType,
+  UserRole
 } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { getCurrentUserProfile } from "@/lib/currentUser";
 import { 
   FinancePeriod, 
   FinanceAnalyticsSummary, 
@@ -20,6 +22,11 @@ import {
  */
 export async function getFinanceInitialData() {
   try {
+    const user = await getCurrentUserProfile();
+    if (!user || !user.isActive || (user.role !== UserRole.SUPERADMIN && user.role !== UserRole.ADMIN)) {
+      return { success: false, error: "Доступ к финансам разрешен только руководству компании" };
+    }
+
     const [accounts, categories, funds, transactions, leads] = await Promise.all([
       prisma.financeAccount.findMany({
         where: { isArchived: false },
@@ -126,6 +133,11 @@ export async function recordIncome(data: {
   transactionDate?: string;
 }) {
   try {
+    const user = await getCurrentUserProfile();
+    if (!user || !user.isActive || (user.role !== UserRole.SUPERADMIN && user.role !== UserRole.ADMIN)) {
+      return { error: "Недостаточно прав для проведения финансовых операций" };
+    }
+
     const { amount, description, accountId, categoryId, leadId, transactionDate } = data;
     if (!amount || amount <= 0) return { error: "Сумма должна быть больше нуля" };
     if (!description.trim()) return { error: "Укажите назначение платежа" };
@@ -207,6 +219,11 @@ export async function recordExpense(data: {
   receiptUrl?: string | null;
 }) {
   try {
+    const user = await getCurrentUserProfile();
+    if (!user || !user.isActive || (user.role !== UserRole.SUPERADMIN && user.role !== UserRole.ADMIN)) {
+      return { error: "Недостаточно прав для проведения финансовых операций" };
+    }
+
     const { amount, description, accountId, categoryId, leadId, transactionDate, receiptUrl } = data;
     if (!amount || amount <= 0) return { error: "Сумма должна быть больше нуля" };
     if (!description.trim()) return { error: "Укажите назначение платежа" };
@@ -270,6 +287,11 @@ export async function recordTransfer(data: {
   transactionDate?: string;
 }) {
   try {
+    const user = await getCurrentUserProfile();
+    if (!user || !user.isActive || user.role !== UserRole.SUPERADMIN) {
+      return { error: "Перевод между счетами доступен только учредителям" };
+    }
+
     const { fromAccountId, toAccountId, amount, description, transactionDate } = data;
     if (!amount || amount <= 0) return { error: "Сумма должна быть больше нуля" };
     if (fromAccountId === toAccountId) return { error: "Выберите разные счета для перевода" };
@@ -327,6 +349,11 @@ export async function recordPartnerWithdrawal(
   transactionDate?: string
 ) {
   try {
+    const user = await getCurrentUserProfile();
+    if (!user || !user.isActive || user.role !== UserRole.SUPERADMIN) {
+      return { error: "Вывод дивидендов разрешен исключительно учредителям компании (SUPERADMIN)" };
+    }
+
     if (!amount || amount <= 0) return { error: "Сумма должна быть больше нуля" };
 
     await prisma.$transaction(async (tx) => {
@@ -380,6 +407,11 @@ export async function recordPartnerWithdrawal(
  */
 export async function deleteTransaction(transactionId: string) {
   try {
+    const user = await getCurrentUserProfile();
+    if (!user || !user.isActive || user.role !== UserRole.SUPERADMIN) {
+      return { error: "Удаление финансовых проводок разрешено исключительно учредителям компании (SUPERADMIN)" };
+    }
+
     await prisma.$transaction(async (tx) => {
       const transaction = await tx.dbTransaction.findUnique({
         where: { id: transactionId },
@@ -466,6 +498,11 @@ export async function upsertFinanceAccount(data: {
   isDefault?: boolean;
 }) {
   try {
+    const user = await getCurrentUserProfile();
+    if (!user || !user.isActive || user.role !== UserRole.SUPERADMIN) {
+      return { error: "Управление расчетными счетами разрешено только учредителям" };
+    }
+
     const { id, name, type, balance = 0, color = "orange", isDefault = false } = data;
     if (!name.trim()) return { error: "Укажите название счета" };
 
@@ -508,6 +545,11 @@ export async function getFinanceAnalytics(period: FinancePeriod = "THIS_MONTH"):
   error?: string;
 }> {
   try {
+    const user = await getCurrentUserProfile();
+    if (!user || !user.isActive || (user.role !== UserRole.SUPERADMIN && user.role !== UserRole.ADMIN)) {
+      return { success: false, error: "Доступ к аналитике ограничен" };
+    }
+
     const now = new Date();
     let startDate: Date | undefined;
     let endDate: Date = new Date();
@@ -650,6 +692,11 @@ export async function getProjectsUnitEconomics(): Promise<{
   error?: string;
 }> {
   try {
+    const user = await getCurrentUserProfile();
+    if (!user || !user.isActive || (user.role !== UserRole.SUPERADMIN && user.role !== UserRole.ADMIN)) {
+      return { success: false, error: "Доступ к юнит-экономике ограничен" };
+    }
+
     // Получаем сделки, у которых есть смета либо связанные транзакции
     const leads = await prisma.lead.findMany({
       where: {
@@ -769,6 +816,11 @@ export async function getPartnersEquity(): Promise<{
   error?: string;
 }> {
   try {
+    const user = await getCurrentUserProfile();
+    if (!user || !user.isActive || user.role !== UserRole.SUPERADMIN) {
+      return { success: false, error: "Доли учредителей доступны только для SUPERADMIN" };
+    }
+
     // 1. Вычисляем чистую прибыль за все время и агрегируем выводы партнеров прямо в базе
     const [allIncome, allExpenses, withdrawalsGroup] = await Promise.all([
       prisma.dbTransaction.aggregate({

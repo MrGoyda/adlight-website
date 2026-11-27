@@ -20,7 +20,8 @@ import {
   BarChart3, 
   MousePointer, 
   LogOut,
-  CheckSquare
+  CheckSquare,
+  Image as ImageIcon
 } from "lucide-react";
 import { triggerHaptic } from "@/lib/haptics";
 import { CRM_EVENTS, dispatchCrmEvent } from "@/lib/crmEvents";
@@ -74,11 +75,13 @@ export default function CrmBottomBar({
   };
 
   const moreNavItems = [
+    { label: "Портфолио сайта", href: "/admin/portfolio", icon: ImageIcon },
     { label: "Задачи цеха", href: "/admin/tasks", icon: CheckSquare },
     { label: "Склад материалов", href: "/admin/warehouse", icon: Warehouse },
     { label: "Тарифы и прайсы", href: "/admin/pricing", icon: Tags },
     { label: "Калькулятор смет", href: "/admin/calculator", icon: Calculator },
     { label: "База клиентов", href: "/admin/clients", icon: Users },
+    { label: "Команда", href: "/admin/team", icon: UserPlus },
     { label: "Компании / Реквизиты", href: "/admin/companies", icon: Building2 },
     { label: "Сквозная аналитика", href: "/admin/analytics", icon: BarChart3 },
     { label: "Реестр кликов", href: "/admin/clicks", icon: MousePointer },

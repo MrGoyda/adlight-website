@@ -1,113 +1,134 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, MessageSquare } from "lucide-react";
-import { HOME_FAQ } from "@/dictionaries/home"; 
-import BlueprintGrid from "@/components/ui/BlueprintGrid";
-
-interface FaqItem {
-  q: string;
-  a: string;
-}
+import { useEffect, useId, useState } from "react";
+import Link from "next/link";
+import { Calculator, MessageSquare } from "lucide-react";
+import { HOME_FAQ, HOME_FAQ_DICT } from "@/dictionaries/home";
+import { buildFaqJsonLd, type FaqDictionary, type FaqItem } from "@/lib/faqSchema";
+import { FaqAccordionItem } from "@/components/faq/FaqAccordionItem";
+import TrackedWhatsAppButton from "@/components/ui/TrackedWhatsAppButton";
 
 interface FaqSectionProps {
   faqs?: FaqItem[];
+  badge?: string;
   title?: string;
   subtitle?: string;
+  dictionary?: FaqDictionary;
+  defaultOpenIndex?: number | null;
+  showCta?: boolean;
+  schemaId?: string;
+  pageUrl?: string;
 }
 
 export default function FaqSection({
   faqs = HOME_FAQ,
-  title = "Отвечаем на ваши вопросы",
-  subtitle = "Вся правда об изготовлении наружной рекламы, ЧПУ технологиях, гарантиях и законном согласовании в Астане."
+  badge = HOME_FAQ_DICT.badge,
+  title = HOME_FAQ_DICT.title,
+  subtitle = HOME_FAQ_DICT.subtitle,
+  dictionary = HOME_FAQ_DICT,
+  defaultOpenIndex = 0,
+  showCta = true,
+  schemaId,
+  pageUrl,
 }: FaqSectionProps) {
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const baseId = useId();
+  const [openIndex, setOpenIndex] = useState<number | null>(defaultOpenIndex);
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hash = window.location.hash.replace(/^#/, "");
+      if (!hash) return;
+      const matched = faqs.findIndex((item) => item.id === hash);
+      if (matched !== -1) {
+        setOpenIndex(matched);
+      }
+    };
+
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, [faqs]);
 
   const toggleFaq = (index: number) => {
-    setOpenFaq(openFaq === index ? null : index);
+    setOpenIndex((prev) => (prev === index ? null : index));
   };
 
-  return (
-    <section className="py-20 lg:py-28 bg-slate-50 relative overflow-hidden border-t border-slate-200/60">
-      {/* Чертежная сетка на фоне (Blueprint Grid) */}
-      <BlueprintGrid showGradients={false} className="opacity-80" />
+  const faqJsonLd = buildFaqJsonLd(faqs, { id: schemaId, url: pageUrl });
 
-      {/* Subtle decorative warm ambient light glow */}
-      <div className="absolute right-0 top-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-orange-500/[0.01] rounded-full pointer-events-none -z-10" />
-      
-      <div className="container mx-auto px-4 max-w-4xl relative z-10">
-        
-        {/* Header section with Outfit premium typography */}
-        <div className="text-center mb-16 space-y-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-50 border border-slate-200/60 text-slate-600 text-xs font-black uppercase tracking-wider">
-             <MessageSquare className="w-3.5 h-3.5 text-orange-500"/> Полезно знать
+  return (
+    <section
+      id="faq"
+      aria-labelledby="faq-heading"
+      className="relative overflow-hidden border-t border-slate-200/70 bg-slate-50 py-12 [contain:layout_paint] [content-visibility:auto] [contain-intrinsic-size:auto_760px] lg:py-16"
+    >
+      <script
+        id="faq-jsonld"
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+      />
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute right-0 top-1/2 h-[460px] w-[460px] -translate-y-1/2 rounded-full bg-[radial-gradient(circle_at_center,rgba(249,115,22,0.03)_0%,transparent_70%)]"
+      />
+
+      <div className="container relative z-10 mx-auto max-w-4xl px-4">
+        <div className="mb-10 space-y-3 text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-black uppercase tracking-wider text-slate-600">
+            <MessageSquare aria-hidden="true" className="h-3.5 w-3.5 text-orange-500" />
+            <span>{badge}</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl md:text-5.5xl font-black text-slate-950 tracking-tight leading-none">
-             {title}
+          <h2
+            id="faq-heading"
+            className="text-2xl font-black leading-[1.1] tracking-tight text-slate-950 sm:text-4xl lg:text-[42px]"
+          >
+            {title}
           </h2>
-          <p className="text-slate-500 text-base sm:text-lg font-semibold max-w-xl mx-auto leading-relaxed">
-             {subtitle}
+          <p className="mx-auto max-w-xl text-sm font-medium leading-relaxed text-slate-600 sm:text-base">
+            {subtitle}
           </p>
         </div>
 
-        {/* Clean Accordion List */}
-        <div className="space-y-4" itemScope itemType="https://schema.org/FAQPage">
-          {faqs.map((item, index) => {
-            const isOpen = openFaq === index;
-            return (
-              <div 
-                key={index} 
-                className={`group rounded-2xl border transition-all duration-300 ${
-                  isOpen 
-                    ? 'bg-slate-50/40 border-orange-500/20 shadow-[0_8px_30px_rgb(0,0,0,0.01)]' 
-                    : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-[0_4px_12px_rgba(0,0,0,0.005)]'
-                }`}
-                itemScope
-                itemProp="mainEntity"
-                itemType="https://schema.org/Question"
-              >
-                <button 
-                  onClick={() => toggleFaq(index)} 
-                  className="w-full flex items-center justify-between p-6 md:p-8 text-left focus:outline-none"
-                >
-                  <span 
-                    itemProp="name"
-                    className={`text-base sm:text-lg font-extrabold tracking-tight transition-colors duration-250 pr-4 leading-snug ${
-                      isOpen ? 'text-orange-600' : 'text-slate-900 group-hover:text-orange-500'
-                    }`}
-                  >
-                    {item.q}
-                  </span>
-                  
-                  <div className={`w-9 h-9 rounded-full border flex items-center justify-center shrink-0 transition-all duration-300 ${
-                    isOpen 
-                      ? 'bg-orange-600 text-white border-transparent rotate-180 shadow-md shadow-orange-600/10' 
-                      : 'bg-white border-slate-200 text-slate-400 group-hover:border-slate-350 group-hover:text-slate-600'
-                  }`}>
-                    <ChevronDown className="w-4 h-4"/>
-                  </div>
-                </button>
-                
-                <div className={`grid transition-all duration-300 ease-in-out ${
-                  isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                }`}>
-                  <div className="overflow-hidden">
-                    <div 
-                      itemProp="acceptedAnswer"
-                      itemScope
-                      itemType="https://schema.org/Answer"
-                      className="px-6 md:px-8 pb-8 text-slate-600 leading-relaxed font-semibold text-sm sm:text-base border-t border-slate-100 pt-5"
-                    >
-                      <div itemProp="text">
-                        {item.a}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+        <div className="space-y-4">
+          {faqs.map((item, index) => (
+            <FaqAccordionItem
+              key={item.id ?? item.q}
+              item={item}
+              itemId={`${baseId}-${item.id ?? index}`}
+              isOpen={openIndex === index}
+              onToggle={() => toggleFaq(index)}
+            />
+          ))}
         </div>
+
+        {showCta && (
+          <div className="mt-8 flex flex-col items-start justify-between gap-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.02)] sm:flex-row sm:items-center md:p-7">
+            <div className="space-y-1">
+              <p className="text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
+                {dictionary.ctaTitle}
+              </p>
+              <p className="text-sm font-medium leading-relaxed text-slate-600">
+                {dictionary.ctaDesc}
+              </p>
+            </div>
+
+            <div className="flex w-full shrink-0 flex-col gap-2.5 sm:w-auto sm:flex-row">
+              <Link
+                href={dictionary.ctaPrimaryHref}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-900 transition-colors hover:border-slate-300 hover:bg-slate-100"
+              >
+                <Calculator aria-hidden="true" className="h-4 w-4 text-orange-500" />
+                <span>{dictionary.ctaPrimaryLabel}</span>
+              </Link>
+
+              <TrackedWhatsAppButton
+                label={dictionary.ctaSecondaryLabel}
+                message={dictionary.whatsappText}
+                source="faq_section"
+                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-sm font-bold text-white shadow-sm shadow-orange-600/20 transition-colors hover:bg-orange-700 disabled:opacity-60"
+              />
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

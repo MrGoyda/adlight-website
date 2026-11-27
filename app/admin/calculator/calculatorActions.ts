@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { EstimateItemType, InventoryUnit, Prisma } from "@prisma/client";
+import { EstimateItemType, InventoryUnit, Prisma, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { STARTER_PRESETS } from "./_data/estimateSpreadsheetDictionary";
 import { 
@@ -18,9 +18,11 @@ import {
   getCachedEstimatePresets,
   invalidatePresetsCache 
 } from "@/lib/cachedQueries";
+import { requireActiveUser, requireUserWithRole } from "@/lib/currentUser";
 
 export async function getCalculatorData(): Promise<{ success: boolean; data?: CalculatorInitialData; error?: string }> {
   try {
+    await requireActiveUser();
     const t0 = Date.now();
     const [warehouseRaw, supplierRaw, workOperationsRaw, presetsRaw, leadsRaw] = await Promise.all([
       prisma.warehouseItem.findMany({
@@ -147,6 +149,7 @@ export async function saveEstimatePreset(data: {
   isFavorite?: boolean;
 }) {
   try {
+    await requireActiveUser();
     if (!data.name.trim()) {
       return { success: false, error: "Укажите название шаблона" };
     }
@@ -204,6 +207,7 @@ export async function saveEstimatePreset(data: {
 
 export async function deleteEstimatePreset(id: string) {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     await prisma.estimatePreset.delete({
       where: { id },
     });
@@ -221,6 +225,7 @@ export async function deleteEstimatePreset(id: string) {
 
 export async function togglePresetFavorite(id: string, isFavorite: boolean) {
   try {
+    await requireActiveUser();
     const updated = await prisma.estimatePreset.update({
       where: { id },
       data: { isFavorite },
@@ -239,6 +244,7 @@ export async function togglePresetFavorite(id: string, isFavorite: boolean) {
 
 export async function getEstimatePresets(): Promise<{ success: boolean; data?: EstimatePresetData[]; error?: string }> {
   try {
+    await requireActiveUser();
     const presets = await prisma.estimatePreset.findMany({
       orderBy: [
         { isFavorite: "desc" },
@@ -281,6 +287,7 @@ export async function saveEstimateToLead(
   }>
 ) {
   try {
+    await requireActiveUser();
     const result = await prisma.$transaction(async (tx) => {
       let estimate = await tx.leadEstimate.findUnique({
         where: { leadId },
@@ -359,6 +366,7 @@ export async function createLeadFromEstimate(
   }>
 ) {
   try {
+    await requireActiveUser();
     if (!leadData.name.trim() || !leadData.phone.trim()) {
       return { success: false, error: "Укажите имя и телефон клиента" };
     }

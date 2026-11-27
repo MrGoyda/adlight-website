@@ -107,7 +107,9 @@ model Lead {
   address         String?         // Адрес замера / монтажа
   appointmentDate DateTime?       // Дата замера
   deadline        DateTime?       // Срок сдачи проекта
-  manager         PartnerName?    // Ответственный партнер
+  managerId       String?         // Ответственный менеджер из UserProfile
+  managerUser     UserProfile?    @relation("LeadManager", fields: [managerId], references: [id], onDelete: SetNull)
+  manager         PartnerName?    // Ответственный партнер (legacy)
   
   // Аналитика
   utmSource       String?
@@ -160,12 +162,16 @@ model Lead {
   autoTasksEnabled Boolean        @default(true) // Включена ли автогенерация задач цеха
   tasks           CrmTask[]
 
+  // Кейсы портфолио, опубликованные на основе этой сделки
+  portfolioItems  PortfolioItem[]
+
   @@index([status, createdAt(sort: Desc)])
   @@index([clientId])
   @@index([companyId])
   @@index([projectId])
   @@index([contactId])
   @@index([manager])
+  @@index([managerId])
   @@index([phone])
   @@index([deletedAt])
   @@index([createdAt(sort: Desc)])
@@ -338,7 +344,11 @@ model CrmTask {
   dueDate         DateTime?     // Срок выполнения (дедлайн)
   completedAt     DateTime?     // Дата фактического закрытия
   
-  // Ответственный партнер
+  // Назначенный исполнитель (сотрудник компании)
+  assigneeId      String?
+  assigneeUser    UserProfile?  @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+
+  // Ответственный партнер (legacy)
   assignee        PartnerName?  // DANIIL / ELISEY
   
   // Связка с заказом цеха
@@ -358,6 +368,7 @@ model CrmTask {
   @@index([status])
   @@index([stage])
   @@index([assignee])
+  @@index([assigneeId])
   @@index([dueDate])
   @@index([leadId])
   @@index([status, priority, dueDate])
@@ -584,19 +595,53 @@ model EstimateItem {
 }
 
 enum UserRole {
-  ADMIN     // Главный администратор (Даниил / Елисей) — полный доступ
-  MANAGER   // Менеджер по продажам — работа с лидами и клиентами (без управления финансами компании)
-  WORKER    // Цех / Монтажник — просмотр эскизов, чертежей и заказов в работе
+  SUPERADMIN // Учредители (Елисей, Даниил) — полный 100% доступ ко всему включая финансы
+  ADMIN      // Администраторы / Управляющие — управление процессами без прав на дивиденды
+  MANAGER    // Менеджеры проектов / продаж — лиды, клиенты, расчет смет, замеры
+  MASTER     // Начальник производства / Мастер цеха — задачи цеха, раскрой, сборка, склад
+  INSTALLER  // Монтажники / Выездные специалисты — монтажи, выезды, 2ГИС, чек-листы
+  WORKER     // Цех (legacy)
 }
 
 model UserProfile {
-  id        String   @id @default(uuid())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  email     String   @unique
-  name      String   // ФИО сотрудника
-  role      UserRole @default(MANAGER)
-  phone     String?
+  id            String        @id @default(uuid())
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  email         String        @unique
+  name          String        // ФИО сотрудника
+  role          UserRole      @default(MANAGER)
+  phone         String?
+  avatarUrl     String?
+  color         String?       // HEX цвет бейджа в интерфейсе
+  isActive      Boolean       @default(true)
+
+  // Связи с задачами и заказами
+  assignedTasks CrmTask[]     @relation("TaskAssignee")
+  managedLeads  Lead[]        @relation("LeadManager")
+  createdInvites TeamInvite[] @relation("InviteCreator")
+
+  @@index([role])
+  @@index([isActive])
+}
+
+model TeamInvite {
+  id          String        @id @default(uuid())
+  createdAt   DateTime      @default(now())
+  expiresAt   DateTime
+  token       String        @unique
+  email       String
+  name        String
+  phone       String?
+  role        UserRole      @default(MANAGER)
+  isUsed      Boolean       @default(false)
+  usedAt      DateTime?
+
+  createdById String?
+  createdBy   UserProfile?  @relation("InviteCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([token])
+  @@index([email])
+  @@index([isUsed, expiresAt])
 }
 
 model WorkOperation {
@@ -667,6 +712,91 @@ model SearchClickWeight {
   @@unique([queryNorm, entityId])
   @@index([queryNorm])
   @@index([entityId])
+}
+
+// ── Публичное портфолио сайта (управляется из CRM) ─────────────────────
+
+enum PortfolioStatus {
+  DRAFT     // Черновик (не виден на сайте)
+  PUBLISHED // Опубликован на сайте
+  ARCHIVED  // Скрыт в архив
+}
+
+model PortfolioItem {
+  id                 String          @id @default(uuid())
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  publishedAt        DateTime?
+
+  title              String
+  slug               String          @unique
+  status             PortfolioStatus @default(DRAFT)
+  isFeatured         Boolean         @default(false) // Показывать на главной в Bento/слайдере
+  sortOrder          Int             @default(0)
+  date               DateTime        @default(now()) // Дата сдачи проекта
+
+  categories         String[]        @default([]) // ['letters', 'lightbox', 'neon', ...]
+  description        String          // Краткое описание для карточки
+  location           String?         // Адрес / БЦ в Астане
+  completionTime     String?         // Срок реализации ("7 дней")
+
+  challenge          String?         // Задача клиента
+  process            String?         // Процесс производства / монтажа
+  solution           String?         // Итоговое решение
+  techSpecs          Json?           // { face, body, light, mount, warranty }
+
+  // Прозрачные цены для клиента и SEO (Offer)
+  priceFrom          Float?
+  priceExact         Float?
+  priceLabel         String?         // Например: "от 180 000 ₸" или "под ключ 420 000 ₸"
+  showPrice          Boolean         @default(false)
+
+  // Медиа (R2 / YouTube / Reels)
+  coverImage         String
+  seoAlt             String?
+  gallery            String[]        @default([])
+  videoUrl           String?
+
+  // Перелинковка с Instagram
+  instagramUrl       String?
+  instagramCtaText   String?
+
+  // Связь с услугой на сайте и сделкой в CRM
+  relatedServiceSlug String?
+  leadId             String?
+  lead               Lead?           @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  reviews            Review[]
+
+  @@index([status, date(sort: Desc)])
+  @@index([isFeatured, status])
+  @@index([leadId])
+}
+
+model Review {
+  id              String         @id @default(uuid())
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  authorName      String
+  authorRole      String?        // Например: "Магазин «Ұлан»"
+  rating          Int            @default(5)
+  text            String
+  publishedAt     DateTime       @default(now())
+
+  source          String         @default("2GIS")
+  sourceUrl       String?        // Прямая ссылка на отзыв в 2GIS
+  photos          String[]       @default([])
+  videoUrl        String?
+
+  isPublished     Boolean        @default(true)
+  isFeatured      Boolean        @default(true)
+  sortOrder       Int            @default(0)
+
+  portfolioItemId String?
+  portfolioItem   PortfolioItem? @relation(fields: [portfolioItemId], references: [id], onDelete: SetNull)
+
+  @@index([isPublished, isFeatured, publishedAt(sort: Desc)])
+  @@index([portfolioItemId])
 }
 
 

@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { Prisma, EstimateItemType, InventoryUnit } from "@prisma/client";
+import { Prisma, EstimateItemType, InventoryUnit, UserRole } from "@prisma/client";
 import { 
   getCachedSuppliers, 
   getCachedCatalogPrices, 
@@ -11,6 +11,7 @@ import {
   invalidateSuppliersCache,
   invalidateWorkOperationsCache
 } from "@/lib/cachedQueries";
+import { requireActiveUser, requireUserWithRole } from "@/lib/currentUser";
 
 function getErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error) return error.message;
@@ -22,6 +23,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
  */
 export async function getPricingData() {
   try {
+    await requireActiveUser();
     const [suppliers, supplierPrices, workOperations] = await Promise.all([
       getCachedSuppliers(),
       getCachedCatalogPrices(),
@@ -82,6 +84,7 @@ export async function createSupplierPrice(data: {
   supplierId?: string | null;
 }) {
   try {
+    await requireActiveUser();
     if (!data.name.trim()) return { error: "Название материала обязательно" };
     if (!data.supplier.trim()) return { error: "Поставщик обязателен" };
 
@@ -132,6 +135,7 @@ export async function updateSupplierPrice(
   }
 ) {
   try {
+    await requireActiveUser();
     const updateData: Prisma.SupplierPriceUpdateInput = {};
     if (data.name !== undefined) updateData.name = data.name.trim();
     if (data.supplier !== undefined) updateData.supplier = data.supplier.trim();
@@ -170,6 +174,7 @@ export async function updateSupplierPrice(
 
 export async function deleteSupplierPrice(id: string) {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     await prisma.supplierPrice.delete({
       where: { id },
     });
@@ -190,6 +195,7 @@ export async function deleteSupplierPrice(id: string) {
  */
 export async function toggleMaterialFavorite(id: string, isFavorite: boolean) {
   try {
+    await requireActiveUser();
     const item = await prisma.supplierPrice.update({
       where: { id },
       data: { isFavorite },
@@ -212,6 +218,7 @@ export async function toggleMaterialFavorite(id: string, isFavorite: boolean) {
  */
 export async function renameSubcategoryInMaterials(oldSubName: string, newSubName: string) {
   try {
+    await requireActiveUser();
     const trimmedOld = oldSubName.trim();
     const trimmedNew = newSubName.trim();
     if (!trimmedOld || !trimmedNew || trimmedOld === trimmedNew) {
@@ -239,6 +246,7 @@ export async function renameSubcategoryInMaterials(oldSubName: string, newSubNam
  */
 export async function deleteSubcategoryInMaterials(subName: string) {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     const trimmed = subName.trim();
     if (!trimmed) {
       return { success: true, count: 0 };
@@ -272,6 +280,7 @@ export async function createWorkOperation(data: {
   defaultPrice: number;
 }) {
   try {
+    await requireActiveUser();
     if (!data.name.trim()) return { error: "Название услуги обязательно" };
 
     const item = await prisma.workOperation.create({
@@ -307,6 +316,7 @@ export async function updateWorkOperation(
   }
 ) {
   try {
+    await requireActiveUser();
     const updateData: Prisma.WorkOperationUpdateInput = {};
     if (data.type !== undefined) updateData.type = data.type;
     if (data.name !== undefined) updateData.name = data.name.trim();
@@ -332,6 +342,7 @@ export async function updateWorkOperation(
 
 export async function deleteWorkOperation(id: string) {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     await prisma.workOperation.delete({
       where: { id },
     });
@@ -362,6 +373,7 @@ export async function createSupplier(data: {
   notes?: string | null;
 }) {
   try {
+    await requireActiveUser();
     if (!data.name.trim()) return { error: "Название поставщика обязательно" };
 
     const cleanPhones = (data.phones || [])
@@ -414,6 +426,7 @@ export async function updateSupplier(
   }
 ) {
   try {
+    await requireActiveUser();
     const updateData: Prisma.SupplierUpdateInput = {};
     if (data.name !== undefined) updateData.name = data.name.trim();
     if (data.address !== undefined) updateData.address = data.address?.trim() || null;
@@ -455,6 +468,7 @@ export async function updateSupplier(
 
 export async function deleteSupplier(id: string) {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     await prisma.supplier.delete({
       where: { id },
     });

@@ -2,7 +2,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { ClientRating, ProjectStatus } from "@prisma/client";
+import { ClientRating, ProjectStatus, UserRole } from "@prisma/client";
+import { requireActiveUser, requireUserWithRole } from "@/lib/currentUser";
 
 /**
  * Создать новую компанию
@@ -17,6 +18,7 @@ export async function createCompany(data: {
   notes?: string;
 }) {
   try {
+    await requireActiveUser();
     const company = await prisma.company.create({
       data: {
         name: data.name.trim(),
@@ -45,6 +47,7 @@ export async function updateCompany(
   rawJson: string
 ) {
   try {
+    await requireActiveUser();
     const data = JSON.parse(rawJson) as {
       name?: string;
       binIin?: string;
@@ -82,6 +85,7 @@ export async function updateCompany(
  */
 export async function deleteCompany(companyId: string) {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     await prisma.company.delete({
       where: { id: companyId },
     });
@@ -116,6 +120,7 @@ export async function createContact(data: {
   notes?: string;
 }) {
   try {
+    await requireActiveUser();
     const normTarget = normalizePhoneDigits(data.phone);
 
     // Проверяем, есть ли уже такой контакт в этой или любой компании
@@ -157,6 +162,7 @@ export async function createContact(data: {
  */
 export async function deleteContact(contactId: string, companyId: string) {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     await prisma.contact.delete({
       where: { id: contactId },
     });
@@ -180,6 +186,7 @@ export async function createProject(data: {
   notes?: string;
 }) {
   try {
+    await requireActiveUser();
     const project = await prisma.project.create({
       data: {
         companyId: data.companyId,
@@ -210,6 +217,7 @@ export async function linkLeadToB2B(
   }
 ) {
   try {
+    await requireActiveUser();
     await prisma.lead.update({
       where: { id: leadId },
       data: {

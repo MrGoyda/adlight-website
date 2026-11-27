@@ -1,15 +1,14 @@
-import React from "react";
+import React, { Suspense } from "react";
 import { getTasksInitialData } from "./actions";
 import TasksDashboard from "./_components/TasksDashboard";
+import TasksSkeleton from "./_components/TasksSkeleton";
 
 export const metadata = {
   title: "Центр задач и планирования | ADLight CRM",
   description: "Производственный цикл наружной рекламы, замеры, цех и финансы",
 };
 
-export const dynamic = "force-dynamic";
-
-export default async function TasksPage() {
+async function TasksContent() {
   const res = await getTasksInitialData();
 
   if (!res.success || !res.data) {
@@ -26,6 +25,15 @@ export default async function TasksPage() {
       leads={res.data.leads}
       accounts={res.data.accounts}
       categories={res.data.categories}
+      teamMembers={res.data.teamMembers}
     />
+  );
+}
+
+export default function TasksPage() {
+  return (
+    <Suspense fallback={<TasksSkeleton />}>
+      <TasksContent />
+    </Suspense>
   );
 }

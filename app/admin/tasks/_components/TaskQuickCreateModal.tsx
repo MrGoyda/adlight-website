@@ -8,7 +8,8 @@ import { createTask } from "../actions";
 import { 
   TaskStage, 
   TaskPriority, 
-  PartnerName 
+  PartnerName,
+  TeamMemberSimple
 } from "../_types/taskTypes";
 import { TASKS_DICTIONARY } from "../_data/tasksDictionary";
 import BottomSheet from "@/components/ui/BottomSheet";
@@ -17,15 +18,26 @@ interface TaskQuickCreateModalProps {
   isOpen: boolean;
   onClose: () => void;
   leads: { id: string; name: string; phone: string; address?: string | null }[];
+  teamMembers?: TeamMemberSimple[];
   defaultStage?: TaskStage;
   defaultLeadId?: string | null;
   onSuccess?: () => void;
 }
 
+const ROLE_LABELS: Record<string, string> = {
+  SUPERADMIN: "Учредитель",
+  ADMIN: "Администратор",
+  MANAGER: "Менеджер",
+  MASTER: "Мастер цеха",
+  INSTALLER: "Монтажник",
+  WORKER: "Цех",
+};
+
 export default function TaskQuickCreateModal({
   isOpen,
   onClose,
   leads = [],
+  teamMembers = [],
   defaultStage = "GENERAL",
   defaultLeadId = null,
   onSuccess,
@@ -36,7 +48,7 @@ export default function TaskQuickCreateModal({
   const [description, setDescription] = useState("");
   const [stage, setStage] = useState<TaskStage>(defaultStage);
   const [priority, setPriority] = useState<TaskPriority>("NORMAL");
-  const [assignee, setAssignee] = useState<PartnerName | "">("");
+  const [assigneeId, setAssigneeId] = useState<string>("");
   const [leadId, setLeadId] = useState<string>(defaultLeadId || "");
   const [dueDate, setDueDate] = useState<string>(() => new Date().toISOString().split("T")[0]);
   
@@ -72,7 +84,7 @@ export default function TaskQuickCreateModal({
         stage,
         priority,
         dueDate: dueDate ? new Date(dueDate).toISOString() : undefined,
-        assignee: assignee ? (assignee as PartnerName) : null,
+        assigneeId: assigneeId || null,
         leadId: leadId || null,
         subtaskTitles: subtasks,
       });
@@ -185,13 +197,16 @@ export default function TaskQuickCreateModal({
               {dict.assigneeLabel}
             </label>
             <select
-              value={assignee}
-              onChange={(e) => setAssignee(e.target.value as any)}
+              value={assigneeId}
+              onChange={(e) => setAssigneeId(e.target.value)}
               className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-orange-500 transition"
             >
               <option value="">Не назначен (Общая)</option>
-              <option value="DANIIL">Даниил</option>
-              <option value="ELISEY">Елисей</option>
+              {teamMembers.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} ({ROLE_LABELS[m.role] || m.role})
+                </option>
+              ))}
             </select>
           </div>
 
@@ -221,7 +236,7 @@ export default function TaskQuickCreateModal({
             <option value="">{dict.leadPlaceholder}</option>
             {leads.map((l) => (
               <option key={l.id} value={l.id}>
-                Заказ: {l.name} {l.address ? `• 📍 ${l.address}` : ""}
+                Заказ: {l.name} {l.address ? `(${l.address})` : ""}
               </option>
             ))}
           </select>

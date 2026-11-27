@@ -1,12 +1,12 @@
 import { Metadata } from "next";
 import React from "react";
-import { SITE_CONTACTS } from "@/config/site";
+import { SITE_CONTACTS, SITE_PRICES, SITE_URL } from "@/config/site";
 import { constructMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = constructMetadata({
-  title: `Калькулятор вывески ${SITE_CONTACTS.locality} — Расчёт цены онлайн за 1 минуту`,
-  description: `Бесплатный онлайн-калькулятор стоимости вывесок в ${SITE_CONTACTS.locality}. Объёмные буквы от 550 ₸/см, лайтбоксы от 80 000 ₸/м², неон от 8 000 ₸/пог.м. Результат мгновенно — замер и макет бесплатно.`,
-  canonicalUrl: "https://adlight.kz/calculator",
+  title: `Цены на вывески и расчёт сметы в ${SITE_CONTACTS.locality} | Прайс-лист ADLight`,
+  description: `Актуальный прайс-лист на изготовление вывесок в ${SITE_CONTACTS.locality}: объёмные буквы ${SITE_PRICES.volumeLetters}, лайтбоксы ${SITE_PRICES.lightboxes}, неон ${SITE_PRICES.neon}. Выберите позиции для расчёта точной сметы.`,
+  canonicalUrl: `${SITE_URL}/calculator`,
   image: "/images/pages/services-lightboxes.webp",
   keywords: [
     "калькулятор вывески астана",

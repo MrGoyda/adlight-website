@@ -1,6 +1,6 @@
 import { getCdnUrl } from "./serverUtils";
 
-export type ProjectCategory = 'letters' | 'lightbox' | 'neon' | 'panel' | 'roof' | 'entrance' | 'interior';
+export type ProjectCategory = 'letters' | 'lightbox' | 'neon' | 'panel' | 'roof' | 'entrance' | 'interior' | 'stands';
 
 export interface Project {
   id: string;
@@ -46,6 +46,7 @@ export const CATEGORIES: { id: ProjectCategory | 'all'; label: string }[] = [
   { id: 'roof', label: 'Крышные установки' },
   { id: 'entrance', label: 'Входные группы' },
   { id: 'interior', label: 'Интерьер' },
+  { id: 'stands', label: 'Стенды' },
 ];
 
 const RAW_PROJECTS: Project[] = [

@@ -10,7 +10,10 @@ export default function BlueprintGrid({
   showGradients = true,
 }: BlueprintGridProps) {
   return (
-    <div className={cn("absolute inset-0 pointer-events-none select-none overflow-hidden", className)}>
+    <div
+      aria-hidden="true"
+      className={cn("absolute inset-0 pointer-events-none select-none overflow-hidden", className)}
+    >
       {showGradients && (
         <>
           {/* Приглушенные Apple-градиенты (аппаратно быстрые radial-gradient без тяжелого blur-фильтра) */}

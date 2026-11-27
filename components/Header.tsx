@@ -1,41 +1,30 @@
 "use client";
 
-import { getCdnUrl } from "@/lib/serverUtils";
-
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
-import { 
-  Menu, 
-  X, 
-  Phone, 
-  Instagram, 
-  Send, 
-  User, 
-  MapPin
-} from "lucide-react";
-
-
-
 import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
+import { Menu, X, Phone, Instagram, Send, User, MapPin } from "lucide-react";
+
 import Button from "@/components/ui/Button";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import { useModalStore } from "@/lib/store/useModalStore";
-
-const MobileMenu = dynamic(() => import("@/components/header/MobileMenu"), { ssr: false });
-
-// --- ИМПОРТ СЛОВАРЕЙ И КОНФИГА ---
-import { COMPANY_NAP } from "@/dictionaries/common";
+import { COMMON_HEADER_DICT, COMMON_NAV_LINKS } from "@/dictionaries/common";
 import { CATALOG_SERVICES } from "@/dictionaries/services/catalog-services";
-import { SITE_URL } from "@/config/site";
-
+import { SITE_CONTACTS, SITE_LINKS, SITE_URL } from "@/config/site";
 import { lockScroll, unlockScroll } from "@/lib/scroll-lock";
 import { trackClientConversion } from "@/lib/clientAnalytics";
+
+const MobileMenu = dynamic(() => import("@/components/header/MobileMenu"), {
+  ssr: false,
+});
 
 export default function Header() {
   const pathname = usePathname();
   const isAdminActive = pathname?.startsWith("/admin");
   const [isOpen, setIsOpen] = useState(false);
+  const [hasOpenedMenu, setHasOpenedMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { openConsultation } = useModalStore();
 
@@ -56,262 +45,336 @@ export default function Header() {
 
   useEffect(() => {
     if (isOpen) {
-      lockScroll('mobile-menu');
+      lockScroll("mobile-menu");
     } else {
-      unlockScroll('mobile-menu');
+      unlockScroll("mobile-menu");
     }
     return () => {
-      unlockScroll('mobile-menu');
+      unlockScroll("mobile-menu");
     };
   }, [isOpen]);
 
-  // SCHEMA.ORG для Навигации (Динамический с использованием SITE_URL)
+  const handleToggleMenu = () => {
+    setHasOpenedMenu(true);
+    setIsOpen((prev) => !prev);
+  };
+
+  const handleWhatsappClick = async (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    source: string
+  ) => {
+    e.preventDefault();
+    const { getTrackedWhatsappUrl } = await import("@/lib/clickTracker");
+    const url = await getTrackedWhatsappUrl(
+      SITE_CONTACTS.phoneRaw.replace("+", ""),
+      COMMON_HEADER_DICT.whatsappMessage,
+      source
+    );
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "SiteNavigationElement",
-    "name": [
+    name: [
       "Главная",
-      ...CATALOG_SERVICES.flatMap(cat => cat.items.map(item => item.title)),
+      ...CATALOG_SERVICES.flatMap((cat) => cat.items.map((item) => item.title)),
       "Портфолио",
       "Дизайн-код",
-      "Контакты"
+      "Цены и расчёт",
+      "Контакты",
     ],
-    "url": [
+    url: [
       SITE_URL,
-      ...CATALOG_SERVICES.flatMap(cat => cat.items.map(item => `${SITE_URL}${item.link}`)),
-      `${SITE_URL}/portfolio`,
-      `${SITE_URL}/design-code`,
-      `${SITE_URL}/contacts`
-    ]
-  };
-
-  const burgerAnimation = {
-    whileTap: { scale: 0.95 },
-    whileHover: { y: -2, scale: 1.03 },
-    transition: { type: "spring" as const, stiffness: 500, damping: 14, mass: 0.8 },
+      ...CATALOG_SERVICES.flatMap((cat) =>
+        cat.items.map((item) => `${SITE_URL}${item.link}`)
+      ),
+      `${SITE_URL}${SITE_LINKS.portfolio}`,
+      `${SITE_URL}${SITE_LINKS.designCode}`,
+      `${SITE_URL}${SITE_LINKS.calculator}`,
+      `${SITE_URL}${SITE_LINKS.contacts}`,
+    ],
   };
 
   return (
     <>
       <script
+        id="site-navigation-jsonld"
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <header className={`sticky top-0 z-50 w-full border-b transition-all duration-300 ${
-        scrolled 
-          ? 'border-slate-200/80 shadow-xl shadow-slate-200/20 bg-white/95 backdrop-blur-md' 
-          : 'border-slate-200/40 bg-white'
-      }`}>
-        <div className="absolute inset-0 z-[-1] bg-white rounded-inherit pointer-events-none" />
-        
-        <div className="container mx-auto px-4 h-16 sm:h-20 flex items-center justify-between relative">
-          
+      <header
+        className={`sticky top-0 z-50 w-full border-b bg-white transition-shadow duration-200 ${
+          scrolled
+            ? "border-slate-200 shadow-lg shadow-slate-900/5"
+            : "border-slate-200/60"
+        }`}
+      >
+        <div className="container relative mx-auto flex h-16 items-center justify-between px-4 sm:h-20">
           {/* Логотип */}
-          <Link href="/" className="relative z-[55] flex items-center" onClick={() => setIsOpen(false)} aria-label="ADLight - Наружная реклама Астана">
-             <div className="relative w-36 h-10 md:w-44 md:h-12 active:scale-98 transition-transform">
-                <Image 
-                   src="/adlight-logo-full.webp" 
-                   alt="ADLight - Изготовление вывесок и наружной рекламы в Астане" 
-                   fill
-                   className="object-contain object-left"
-                   sizes="(max-width: 768px) 144px, 176px"
-                   priority
-                   loading="eager"
-                />
-             </div>
+          <Link
+            href="/"
+            className="relative z-[55] flex items-center"
+            onClick={() => setIsOpen(false)}
+            aria-label={COMMON_HEADER_DICT.logoAriaLabel}
+          >
+            <div className="relative h-10 w-36 transition-transform active:scale-[0.98] md:h-12 md:w-44">
+              <Image
+                src="/adlight-logo-full.webp"
+                alt={COMMON_HEADER_DICT.logoAlt}
+                fill
+                className="object-contain object-left"
+                sizes="(max-width: 768px) 144px, 176px"
+                priority
+                loading="eager"
+              />
+            </div>
           </Link>
 
-          {/* ДЕСКТОПНЫЕ ЭЛЕМЕНТЫ (Адрес, Соцсети, Контакты) */}
-          <div className="hidden lg:flex items-center gap-6 xl:gap-8 relative z-[55]">
-             
-             {/* 1. Адрес с иконкой */}
-             <div className="flex items-center gap-2 text-slate-600 hover:text-slate-900 transition duration-250 text-xs font-semibold border-r border-slate-200 pr-5">
-                <div className="p-2 bg-slate-100 rounded-lg border border-slate-200 text-orange-500">
-                   <MapPin className="w-3.5 h-3.5"/>
-                </div>
-                <div className="text-left leading-tight">
-                   <span className="text-[10px] text-slate-400 block uppercase tracking-wider font-bold">Наше производство</span>
-                   <span className="text-slate-700">г. {COMPANY_NAP.locality}, {COMPANY_NAP.address}</span>
-                </div>
-             </div>
+          {/* ДЕСКТОПНЫЕ ЭЛЕМЕНТЫ */}
+          <div className="relative z-[55] hidden items-center gap-5 xl:gap-7 lg:flex">
+            {/* 1. Адрес */}
+            <div className="flex items-center gap-2 border-r border-slate-200 pr-5 text-xs font-semibold text-slate-600">
+              <div className="rounded-lg border border-slate-200 bg-slate-100 p-2 text-orange-500">
+                <MapPin aria-hidden="true" className="h-3.5 w-3.5" />
+              </div>
+              <div className="text-left leading-tight">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  {COMMON_HEADER_DICT.productionLabel}
+                </span>
+                <span className="text-slate-800">{SITE_CONTACTS.address}</span>
+              </div>
+            </div>
 
-             {/* 2. Соцсети с реальными иконками */}
-             <div className="flex items-center gap-2.5 border-r border-slate-200 pr-5">
-                <a 
-                   href={COMPANY_NAP.socials.instagram} 
-                   target="_blank" 
-                   rel="nofollow noreferrer" 
-                   onClick={() => trackClientConversion('click_instagram', { page_location: typeof window !== 'undefined' ? window.location.href : '', form_name: 'Header Instagram' })}
-                   className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500 hover:text-pink-500 hover:bg-pink-500/5 hover:border-pink-500/30 transition duration-300" 
-                   aria-label="Наш Instagram"
-                >
-                   <Instagram className="w-4 h-4"/>
-                </a>
-                <a 
-                   href={COMPANY_NAP.socials.telegram} 
-                   target="_blank" 
-                   rel="nofollow noreferrer" 
-                   onClick={() => trackClientConversion('click_telegram', { page_location: typeof window !== 'undefined' ? window.location.href : '', form_name: 'Header Telegram' })}
-                   className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500 hover:text-blue-400 hover:bg-blue-400/5 hover:border-blue-400/30 transition duration-300" 
-                   aria-label="Наш Telegram"
-                >
-                   <Send className="w-4 h-4 ml-0.5"/>
-                </a>
-                <a 
-                   href={COMPANY_NAP.socials.whatsapp} 
-                   target="_blank" 
-                   rel="nofollow noreferrer" 
-                   onClick={async (e) => {
-                     e.preventDefault();
-                     const { getTrackedWhatsappUrl } = await import("@/lib/clickTracker");
-                     const url = await getTrackedWhatsappUrl("77071356701", "Здравствуйте! Хочу заказать вывеску.", "Header");
-                     window.open(url, "_blank");
-                   }}
-                   className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500 hover:text-green-500 hover:bg-green-500/5 hover:border-green-500/30 transition duration-300 cursor-pointer" 
-                   aria-label="Наш WhatsApp"
-                >
-                   <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
-                      <path d="M12.004 2C6.48 2 2 6.48 2 12c0 2.17.7 4.19 1.89 5.83L2.03 22l4.31-1.83c1.55.98 3.39 1.54 5.37 1.54 5.52 0 10-4.48 10-10S17.52 2 12.004 2zm5.72 13.91c-.24.68-1.2 1.24-1.93 1.39-.49.1-1.13.17-3.29-.71-2.76-1.12-4.53-3.93-4.67-4.12-.14-.19-1.14-1.51-1.14-2.87a3 3 0 01.91-2.22c.26-.26.56-.33.75-.33h.49c.16 0 .37.01.53.39.17.41.59 1.43.64 1.54.05.11.09.24.01.39-.08.15-.12.24-.24.38-.12.14-.25.31-.36.42-.12.12-.25.25-.11.49.14.24.63 1.03 1.35 1.67.92.82 1.7 1.07 1.94 1.19.24.12.38.1.52-.06.14-.16.59-.69.75-.92.16-.23.32-.19.53-.11.22.08 1.37.65 1.61.76.24.12.4.17.46.28.06.11.06.64-.18 1.32z"/>
-                   </svg>
-                </a>
-             </div>
-
-             {/* 3. Кликабельный номер телефона */}
-             <a 
-                href={`tel:${COMPANY_NAP.phoneRaw}`} 
-                onClick={async () => {
-                   const { handleTrackedClick } = await import("@/lib/clickTracker");
-                   handleTrackedClick({ type: "phone", source: "Header" });
-                }}
-                className="group flex items-center gap-2.5 font-bold text-slate-800 transition duration-300 border-r border-slate-200 pr-5 whitespace-nowrap text-sm hover:scale-[1.02] active:scale-[0.98]"
-             >
-                <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-orange-500 transition-all duration-300 group-hover:bg-orange-500/10 group-hover:border-orange-500/30 group-hover:text-orange-600 group-hover:rotate-[15deg]">
-                   <Phone className="w-3.5 h-3.5"/>
-                </div>
-                <div className="text-left leading-tight">
-                   <span className="text-[10px] text-slate-400 block uppercase tracking-wider font-bold transition-colors duration-300 group-hover:text-slate-500">Связь круглосуточно</span>
-                   <span className="text-slate-800 transition-colors duration-300 group-hover:text-orange-600">{COMPANY_NAP.phone}</span>
-                </div>
-             </a>
-
-             <Button 
-                onClick={() => openConsultation({
-                  source: "Хедер (Кнопка заявки)",
-                  title: "Быстрая консультация",
-                  subtitle: "Оставьте ваши контакты. Наш специалист перезвонит в течение 15 минут для консультации.",
-                  buttonText: "Получить консультацию"
-                })}
-                variant="solid"
-                className="py-2.5 px-5 text-xs uppercase tracking-wider whitespace-nowrap font-extrabold"
-             >
-                Получить консультацию
-             </Button>
-
-             {/* 5. Иконка входа в личный кабинет */}
-             <Button 
-                href="/admin/leads"
-                variant="lightGlass"
-                className={`w-9 h-9 p-0 rounded-xl flex items-center justify-center group shadow-sm hover:shadow-md transition duration-300 ${
-                  isAdminActive 
-                    ? "bg-orange-50 border-orange-500/50 text-orange-600 shadow-orange-100/50" 
-                    : "bg-white border-slate-200 text-slate-700 hover:text-orange-500 hover:border-orange-500/30"
-                }`}
-                title="Панель администратора"
-                aria-label="Панель администратора"
+            {/* 2. Соцсети */}
+            <div className="flex items-center gap-2 border-r border-slate-200 pr-5">
+              <a
+                href={SITE_CONTACTS.socials.instagram}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  trackClientConversion("click_instagram", {
+                    page_location:
+                      typeof window !== "undefined" ? window.location.href : "",
+                    form_name: "Header Instagram",
+                  })
+                }
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-slate-600 transition-colors duration-200 hover:border-pink-500/30 hover:bg-pink-500/5 hover:text-pink-600"
+                aria-label="Instagram ADLight"
               >
-                <User className={`w-4 h-4 transition-all duration-300 group-hover:scale-110 ${
-                  isAdminActive ? "text-orange-600 scale-110" : "group-hover:text-orange-500"
-                }`}/>
-             </Button>
+                <Instagram aria-hidden="true" className="h-4 w-4" />
+              </a>
+              <a
+                href={SITE_CONTACTS.socials.telegram}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  trackClientConversion("click_telegram", {
+                    page_location:
+                      typeof window !== "undefined" ? window.location.href : "",
+                    form_name: "Header Telegram",
+                  })
+                }
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-slate-600 transition-colors duration-200 hover:border-blue-500/30 hover:bg-blue-500/5 hover:text-blue-600"
+                aria-label="Telegram ADLight"
+              >
+                <Send aria-hidden="true" className="ml-0.5 h-4 w-4" />
+              </a>
+              <a
+                href={SITE_CONTACTS.socials.whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => handleWhatsappClick(e, "Header")}
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-slate-600 transition-colors duration-200 hover:border-[#25D366]/40 hover:bg-[#25D366]/10 hover:text-[#1ebe5d]"
+                aria-label="WhatsApp ADLight"
+              >
+                <WhatsAppIcon className="h-4 w-4" />
+              </a>
+            </div>
 
-             {/* 6. Кнопка меню на десктопе */}
-             {/* 6. Кнопка меню на десктопе */}
-             <button 
-                className="flex items-center gap-2 py-2 px-4 bg-white border border-slate-200 text-slate-800 hover:text-orange-600 hover:border-orange-500/30 rounded-xl transition-colors duration-300 group shadow-sm hover:shadow-md cursor-pointer select-none active:scale-95"
-                onClick={() => setIsOpen((prev) => !prev)}
-                aria-label={isOpen ? "Закрыть меню" : "Открыть меню"}
-             >
-                <span className="text-xs font-extrabold uppercase tracking-wider transition-colors duration-300 group-hover:text-orange-600">МЕНЮ</span>
-                {isOpen ? (
-                   <X className="w-4 h-4 text-orange-500 transition-transform duration-300 group-hover:rotate-90"/>
-                ) : (
-                   <Menu className="w-4 h-4 text-slate-600 group-hover:text-orange-500 transition-colors duration-300"/>
-                )}
-             </button>
+            {/* 3. Кликабельный телефон и график */}
+            <a
+              href={`tel:${SITE_CONTACTS.phoneRaw}`}
+              onClick={async () => {
+                const { handleTrackedClick } = await import("@/lib/clickTracker");
+                handleTrackedClick({ type: "phone", source: "Header" });
+              }}
+              className="group flex items-center gap-2.5 whitespace-nowrap border-r border-slate-200 pr-5 text-sm font-bold text-slate-800 transition-colors duration-200"
+            >
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-orange-500 transition-colors duration-200 group-hover:border-orange-500/30 group-hover:bg-orange-500/10 group-hover:text-orange-600">
+                <Phone aria-hidden="true" className="h-3.5 w-3.5" />
+              </div>
+              <div className="text-left leading-tight">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  {SITE_CONTACTS.workingHoursShort}
+                </span>
+                <span className="text-slate-900 transition-colors group-hover:text-orange-600">
+                  {SITE_CONTACTS.phone}
+                </span>
+              </div>
+            </a>
+
+            <Button
+              onClick={() => openConsultation(COMMON_HEADER_DICT.consultationModal)}
+              variant="solid"
+              className="whitespace-nowrap px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider"
+            >
+              {COMMON_HEADER_DICT.consultationCta}
+            </Button>
+
+            {/* Вход в CRM */}
+            <Button
+              href="/admin/leads"
+              variant="lightGlass"
+              className={`group flex h-9 w-9 items-center justify-center rounded-xl p-0 shadow-sm transition-colors duration-200 hover:shadow-md ${
+                isAdminActive
+                  ? "border-orange-500/50 bg-orange-50 text-orange-600 shadow-orange-100/50"
+                  : "border-slate-200 bg-white text-slate-700 hover:border-orange-500/30 hover:text-orange-500"
+              }`}
+              title={COMMON_HEADER_DICT.adminTitle}
+              aria-label={COMMON_HEADER_DICT.adminTitle}
+            >
+              <User
+                aria-hidden="true"
+                className={`h-4 w-4 transition-colors duration-200 ${
+                  isAdminActive
+                    ? "text-orange-600"
+                    : "group-hover:text-orange-500"
+                }`}
+              />
+            </Button>
+
+            {/* Кнопка меню на десктопе */}
+            <button
+              type="button"
+              onClick={handleToggleMenu}
+              aria-expanded={isOpen}
+              aria-controls="mobile-navigation-drawer"
+              aria-label={isOpen ? "Закрыть меню" : "Открыть меню"}
+              className="group flex cursor-pointer select-none items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-slate-800 shadow-sm transition-colors duration-200 hover:border-orange-500/30 hover:text-orange-600 active:scale-95"
+            >
+              <span className="text-xs font-extrabold uppercase tracking-wider transition-colors group-hover:text-orange-600">
+                {COMMON_HEADER_DICT.menuButtonDesktop}
+              </span>
+              {isOpen ? (
+                <X aria-hidden="true" className="h-4 w-4 text-orange-500" />
+              ) : (
+                <Menu
+                  aria-hidden="true"
+                  className="h-4 w-4 text-slate-600 transition-colors group-hover:text-orange-500"
+                />
+              )}
+            </button>
           </div>
 
-          {/* МОБИЛЬНЫЕ КНОПКИ БЫСТРОЙ СВЯЗИ (WhatsApp, Instagram, Звонок) — видны до lg:hidden */}
-          <div className="flex lg:hidden items-center gap-2">
-            {/* WhatsApp */}
+          {/* МОБИЛЬНЫЕ КНОПКИ БЫСТРОЙ СВЯЗИ */}
+          <div className="flex items-center gap-2 lg:hidden">
             <a
-              href={COMPANY_NAP.socials.whatsapp}
+              href={SITE_CONTACTS.socials.whatsapp}
               target="_blank"
-              rel="nofollow noreferrer"
-              onClick={async (e) => {
-                e.preventDefault();
-                const { getTrackedWhatsappUrl } = await import("@/lib/clickTracker");
-                const url = await getTrackedWhatsappUrl("77071356701", "Здравствуйте! Хочу заказать вывеску.", "Header Mobile Quick Icon");
-                window.open(url, "_blank");
-              }}
-              className="w-9 h-9 rounded-xl bg-green-50 border border-green-200/80 flex items-center justify-center text-green-600 hover:bg-green-500 hover:text-white transition-all active:scale-95 shadow-xs"
+              rel="noopener noreferrer"
+              onClick={(e) => handleWhatsappClick(e, "Header Mobile Quick Icon")}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-green-200/80 bg-green-50 text-[#1ebe5d] shadow-xs transition-colors hover:bg-[#25D366] hover:text-white active:scale-95"
               aria-label="WhatsApp"
               title="Написать в WhatsApp"
             >
-              <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
-                <path d="M12.004 2C6.48 2 2 6.48 2 12c0 2.17.7 4.19 1.89 5.83L2.03 22l4.31-1.83c1.55.98 3.39 1.54 5.37 1.54 5.52 0 10-4.48 10-10S17.52 2 12.004 2zm5.72 13.91c-.24.68-1.2 1.24-1.93 1.39-.49.1-1.13.17-3.29-.71-2.76-1.12-4.53-3.93-4.67-4.12-.14-.19-1.14-1.51-1.14-2.87a3 3 0 01.91-2.22c.26-.26.56-.33.75-.33h.49c.16 0 .37.01.53.39.17.41.59 1.43.64 1.54.05.11.09.24.01.39-.08.15-.12.24-.24.38-.12.14-.25.31-.36.42-.12.12-.25.25-.11.49.14.24.63 1.03 1.35 1.67.92.82 1.7 1.07 1.94 1.19.24.12.38.1.52-.06.14-.16.59-.69.75-.92.16-.23.32-.19.53-.11.22.08 1.37.65 1.61.76.24.12.4.17.46.28.06.11.06.64-.18 1.32z" />
-              </svg>
+              <WhatsAppIcon className="h-4 w-4" />
             </a>
 
-            {/* Instagram */}
             <a
-              href={COMPANY_NAP.socials.instagram}
+              href={SITE_CONTACTS.socials.instagram}
               target="_blank"
-              rel="nofollow noreferrer"
-              onClick={() => trackClientConversion('click_instagram', { page_location: typeof window !== 'undefined' ? window.location.href : '', form_name: 'Header Mobile Quick Instagram' })}
-              className="w-9 h-9 rounded-xl bg-pink-50 border border-pink-200/80 flex items-center justify-center text-pink-600 hover:bg-pink-600 hover:text-white transition-all active:scale-95 shadow-xs"
+              rel="noopener noreferrer"
+              onClick={() =>
+                trackClientConversion("click_instagram", {
+                  page_location:
+                    typeof window !== "undefined" ? window.location.href : "",
+                  form_name: "Header Mobile Quick Instagram",
+                })
+              }
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-pink-200/80 bg-pink-50 text-pink-600 shadow-xs transition-colors hover:bg-pink-600 hover:text-white active:scale-95"
               aria-label="Instagram"
               title="Наш Instagram"
             >
-              <Instagram className="w-4 h-4" />
+              <Instagram aria-hidden="true" className="h-4 w-4" />
             </a>
 
-            {/* Звонок */}
             <a
-              href={`tel:${COMPANY_NAP.phoneRaw}`}
+              href={`tel:${SITE_CONTACTS.phoneRaw}`}
               onClick={async () => {
                 const { handleTrackedClick } = await import("@/lib/clickTracker");
-                handleTrackedClick({ type: "phone", source: "Header Mobile Quick Phone" });
+                handleTrackedClick({
+                  type: "phone",
+                  source: "Header Mobile Quick Phone",
+                });
               }}
-              className="w-9 h-9 rounded-xl bg-orange-50 border border-orange-200/80 flex items-center justify-center text-orange-600 hover:bg-orange-500 hover:text-white transition-all active:scale-95 shadow-xs"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-orange-200/80 bg-orange-50 text-orange-600 shadow-xs transition-colors hover:bg-orange-500 hover:text-white active:scale-95"
               aria-label="Позвонить"
               title="Позвонить"
             >
-              <Phone className="w-4 h-4" />
+              <Phone aria-hidden="true" className="h-4 w-4" />
             </a>
 
-            {/* КНОПКА МЕНЮ (БУРГЕР) */}
-            <button 
-               className="flex items-center gap-2.5 py-2 px-3 sm:py-2.5 sm:px-5 bg-white border border-slate-200 text-slate-800 hover:text-orange-600 hover:border-orange-500/30 rounded-xl transition-colors duration-300 group shadow-sm hover:shadow-md cursor-pointer select-none active:scale-95 ml-1"
-               onClick={() => setIsOpen((prev) => !prev)}
-               aria-label={isOpen ? "Закрыть меню" : "Открыть меню"}
+            <button
+              type="button"
+              onClick={handleToggleMenu}
+              aria-expanded={isOpen}
+              aria-controls="mobile-navigation-drawer"
+              aria-label={isOpen ? "Закрыть меню" : "Открыть меню"}
+              className="group ml-1 flex cursor-pointer select-none items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800 shadow-sm transition-colors duration-200 hover:border-orange-500/30 hover:text-orange-600 active:scale-95 sm:px-5 sm:py-2.5"
             >
-               <span className="hidden sm:inline text-xs font-extrabold uppercase tracking-wider transition-colors duration-300 group-hover:text-orange-600">Меню</span>
-               {isOpen ? (
-                  <X className="w-4 h-4 text-orange-500 transition-transform duration-300 group-hover:rotate-90"/>
-               ) : (
-                  <Menu className="w-4 h-4 text-slate-600 group-hover:text-orange-500 transition-colors duration-300"/>
-               )}
+              <span className="hidden text-xs font-extrabold uppercase tracking-wider transition-colors group-hover:text-orange-600 sm:inline">
+                {COMMON_HEADER_DICT.menuButtonMobile}
+              </span>
+              {isOpen ? (
+                <X aria-hidden="true" className="h-4 w-4 text-orange-500" />
+              ) : (
+                <Menu
+                  aria-hidden="true"
+                  className="h-4 w-4 text-slate-600 transition-colors group-hover:text-orange-500"
+                />
+              )}
             </button>
           </div>
         </div>
+
+        {/* Вторая полоса навигации на десктопе */}
+        <nav
+          className="hidden border-t border-slate-200/60 bg-slate-50/75 lg:block"
+          aria-label="Навигация по разделам"
+        >
+          <div className="container mx-auto flex h-9 items-center justify-center gap-8 px-4">
+            {COMMON_NAV_LINKS.map((item) => {
+              const isActive =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname === item.href ||
+                    pathname?.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`relative inline-flex h-full items-center whitespace-nowrap text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                    isActive
+                      ? "text-orange-600"
+                      : "text-slate-600 hover:text-slate-950"
+                  }`}
+                >
+                  {item.label}
+                  {isActive && (
+                    <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-orange-500" />
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
       </header>
 
-      {/* Выносной подкомпонент мобильного меню */}
-      <MobileMenu 
-        isOpen={isOpen}
-        onClose={() => setIsOpen(false)}
-      />
+      {(hasOpenedMenu || isOpen) && (
+        <MobileMenu isOpen={isOpen} onClose={() => setIsOpen(false)} />
+      )}
     </>
   );
 }

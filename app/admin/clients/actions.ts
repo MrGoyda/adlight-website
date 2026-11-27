@@ -2,7 +2,9 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { UserRole } from "@prisma/client";
 import { normalizePhone, formatPhoneForMeta, formatPhoneForE164 } from "@/lib/phoneUtils";
+import { requireActiveUser, requireUserWithRole } from "@/lib/currentUser";
 
 export async function createClient(data: {
   name: string;
@@ -16,6 +18,7 @@ export async function createClient(data: {
   notes?: string;
 }) {
   try {
+    await requireActiveUser();
     const cleanPhone = normalizePhone(data.phone);
 
     if (!cleanPhone || cleanPhone.length < 10) {
@@ -77,6 +80,7 @@ export async function updateClient(
   }
 ) {
   try {
+    await requireActiveUser();
     const cleanPhone = data.phone ? normalizePhone(data.phone) : undefined;
 
     if (cleanPhone) {
@@ -118,6 +122,7 @@ export async function updateClient(
 
 export async function deleteClient(clientId: string) {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     await prisma.client.delete({
       where: { id: clientId },
     });
@@ -133,6 +138,7 @@ export async function deleteClient(clientId: string) {
 
 export async function linkLeadToClient(leadId: string, clientId: string | null) {
   try {
+    await requireActiveUser();
     await prisma.lead.update({
       where: { id: leadId },
       data: {
@@ -151,6 +157,7 @@ export async function linkLeadToClient(leadId: string, clientId: string | null) 
 
 export async function createClientFromLead(leadId: string) {
   try {
+    await requireActiveUser();
     const lead = await prisma.lead.findUnique({
       where: { id: leadId },
     });
@@ -204,6 +211,7 @@ export async function createClientFromLead(leadId: string) {
  */
 export async function syncAllLeadsToClients() {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     const leads = await prisma.lead.findMany({
       orderBy: { createdAt: "asc" },
     });
@@ -260,6 +268,7 @@ export async function batchImportClients(
   contacts: Array<{ name: string; phone: string; companyName?: string; notes?: string }>
 ) {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     let createdCount = 0;
     let skippedCount = 0;
 
@@ -309,6 +318,7 @@ export async function batchImportClients(
  */
 export async function getAudienceExportData(filter: "ALL" | "PAID_DEALS" | "COMPANIES") {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     const clients = await prisma.client.findMany({
       include: {
         leads: {

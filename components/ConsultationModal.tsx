@@ -8,6 +8,7 @@ import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Typography from "@/components/ui/Typography";
+import { ModalOverlay } from "@/components/ui/ModalOverlay";
 
 import { lockScroll, unlockScroll } from "@/lib/scroll-lock";
 import { enrichLeadWithAnalytics } from "@/lib/utils";
@@ -161,12 +162,7 @@ export default function ConsultationModal({
   return createPortal(
     <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 sm:p-6 pb-safe">
         {/* Overlay */}
-        <div 
-            className={`absolute inset-0 bg-slate-900/40 backdrop-blur-md transition-opacity duration-300 ease-out ${
-              isVisible ? "opacity-100" : "opacity-0"
-            }`}
-            onClick={onClose}
-        ></div>
+        <ModalOverlay isVisible={isVisible} onClick={onClose} />
 
         {/* Modal Window using design system components */}
         <div 

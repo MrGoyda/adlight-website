@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { ShieldCheck, XCircle, Ruler, CheckCircle, User, Phone } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ShieldCheck, Ruler, CheckCircle, User, Phone, AlertCircle } from "lucide-react";
 import Button from "@/components/ui/Button";
 import BlueprintGrid from "@/components/ui/BlueprintGrid";
-import { CTA_CONFIGS, getQuizContextKey } from "@/dictionaries/quiz-configs";
+import TrackedWhatsAppButton from "@/components/ui/TrackedWhatsAppButton";
+import { CTA_CONFIGS, CTA_UI, getQuizContextKey } from "@/dictionaries/quiz-configs";
 import { enrichLeadWithAnalytics } from "@/lib/utils";
 import { trackClientConversion } from "@/lib/clientAnalytics";
 import { formatPhoneInput } from "@/lib/phoneUtils";
+import { triggerHaptic } from "@/lib/haptics";
 
 interface CallToActionProps {
   source: string;
@@ -17,58 +19,81 @@ interface CallToActionProps {
   serviceContext?: string;
 }
 
-export default function CallToAction({ 
-  source, 
-  title, 
-  subtitle, 
+export default function CallToAction({
+  source,
+  title,
+  subtitle,
   buttonText = "Отправить заявку",
-  serviceContext
+  serviceContext,
 }: CallToActionProps) {
-  
+  const uid = useId();
+  const headingId = `${uid}-heading`;
+  const nameId = `${uid}-name`;
+  const phoneId = `${uid}-phone`;
+  const nameErrorId = `${uid}-name-error`;
+  const phoneErrorId = `${uid}-phone-error`;
+
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [honeypot, setHoneypot] = useState("");
   const [phoneError, setPhoneError] = useState("");
   const [nameError, setNameError] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
+  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (successTimerRef.current) {
+        clearTimeout(successTimerRef.current);
+      }
+    };
+  }, []);
+
   const configKey = getQuizContextKey(serviceContext);
-  const ctaConfig = CTA_CONFIGS[configKey] || CTA_CONFIGS["general"];
+  const ctaConfig = CTA_CONFIGS[configKey] || CTA_CONFIGS.general;
 
   const displayTitle = title || ctaConfig.bottomTitle;
   const displaySubtitle = subtitle || ctaConfig.bottomSubtitle;
-
-  const triggerHaptic = () => {
-    if (typeof window !== "undefined" && navigator.vibrate) {
-      navigator.vibrate(10);
-    }
-  };
+  const whatsappMessage = serviceContext
+    ? `Здравствуйте! Хочу обсудить проект (${serviceContext}) и получить консультацию.`
+    : CTA_UI.whatsappMessage;
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const formatted = formatPhoneInput(e.target.value);
-    setPhone(formatted);
+    setPhone(formatPhoneInput(e.target.value));
     if (phoneError) setPhoneError("");
+    if (submitError) setSubmitError("");
   };
 
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setName(e.target.value);
     if (nameError) setNameError("");
+    if (submitError) setSubmitError("");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    triggerHaptic();
+    triggerHaptic("medium");
+    setSubmitError("");
+
+    // Тихая защита от спам-ботов (honeypot)
+    if (honeypot.trim().length > 0) {
+      setIsSuccess(true);
+      return;
+    }
 
     let valid = true;
 
     if (name.trim().length < 2) {
-      setNameError("Введите корректное имя");
+      setNameError(CTA_UI.nameError);
       valid = false;
     }
 
     const digitsCount = phone.replace(/\D/g, "").length;
     if (digitsCount < 11) {
-      setPhoneError("Введите корректный номер телефона");
+      setPhoneError(CTA_UI.phoneError);
       valid = false;
     }
 
@@ -79,141 +104,231 @@ export default function CallToAction({
     try {
       const response = await fetch("/api/telegram", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(enrichLeadWithAnalytics({
-          name,
-          phone,
-          message: `Заявка с быстрого CTA блока. Контекст: ${serviceContext || "general"}`,
-          source: source
-        })),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          enrichLeadWithAnalytics({
+            name,
+            phone,
+            message: `Заявка с быстрого CTA блока. Контекст: ${serviceContext || "general"}`,
+            source,
+          })
+        ),
       });
 
       if (response.ok) {
         setIsSuccess(true);
-        trackClientConversion('form_cta_bottom', {
-          page_location: typeof window !== 'undefined' ? window.location.href : '',
-          form_name: source || 'Bottom CTA Form',
-          service_context: serviceContext || 'general',
+        trackClientConversion("form_cta_bottom", {
+          page_location: typeof window !== "undefined" ? window.location.href : "",
+          form_name: source || "Bottom CTA Form",
+          service_context: serviceContext || "general",
         });
         setName("");
         setPhone("");
-        setTimeout(() => setIsSuccess(false), 5000);
+        if (successTimerRef.current) clearTimeout(successTimerRef.current);
+        successTimerRef.current = setTimeout(() => setIsSuccess(false), 5000);
       } else {
-        alert("Произошла ошибка. Попробуйте позже или напишите нам в WhatsApp.");
+        setSubmitError(CTA_UI.submitErrorServer);
       }
     } catch (error) {
-      console.error("Error:", error);
-      alert("Ошибка соединения.");
+      console.error("CTA submit error:", error);
+      setSubmitError(CTA_UI.submitErrorNetwork);
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <section className="py-20 lg:py-28 bg-white overflow-hidden relative border-t border-slate-200/50">
-      
-      {/* Чертежная сетка на фоне секции */}
+    <section
+      aria-labelledby={headingId}
+      className="relative overflow-hidden border-t border-slate-200/60 bg-white py-16 [contain:layout_paint] [content-visibility:auto] [contain-intrinsic-size:auto_520px] lg:py-24"
+    >
       <BlueprintGrid showGradients={false} className="opacity-80" />
 
-      {/* Decorative ambient glass glows */}
-      <div className="absolute -top-40 -right-40 w-[500px] h-[500px] bg-orange-500/[0.02] rounded-full blur-[100px] pointer-events-none" />
-      <div className="absolute -bottom-40 -left-40 w-[500px] h-[500px] bg-orange-500/[0.012] rounded-full blur-[100px] pointer-events-none" />
+      {/* Лёгкое радиальное свечение без тяжёлого GPU blur */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_15%,rgba(249,115,22,0.05)_0%,transparent_45%),radial-gradient(circle_at_15%_85%,rgba(249,115,22,0.04)_0%,transparent_45%)]"
+      />
 
-      <div className="container mx-auto px-4 relative z-10">
-        <div className="bg-slate-100/80 p-8 md:p-16 rounded-[2.5rem] border border-slate-200/80 shadow-[0_15px_40px_rgba(0,0,0,0.015)] max-w-5xl mx-auto relative overflow-hidden">
-          
-          <div className="absolute -top-24 -left-24 w-[300px] h-[300px] bg-orange-500/[0.01] rounded-full blur-3xl pointer-events-none" />
-          
-          <div className="max-w-3xl mx-auto text-center relative z-10">
-            
-            <h2 className="mb-4 text-3xl md:text-5.5xl font-black tracking-tight text-slate-950 leading-tight">
+      <div className="container relative z-10 mx-auto px-4">
+        <div className="relative mx-auto max-w-5xl overflow-hidden rounded-[2rem] border border-slate-200/80 bg-slate-100/85 p-7 shadow-sm sm:rounded-[2.5rem] md:p-14">
+          <div className="relative z-10 mx-auto max-w-3xl text-center">
+            <h2
+              id={headingId}
+              className="mb-4 text-3xl font-black leading-tight tracking-tight text-slate-950 sm:text-4xl md:text-5xl"
+            >
               {displayTitle}
             </h2>
-            
-            <p className="mb-10 text-slate-500 text-base sm:text-lg max-w-2xl mx-auto leading-relaxed font-semibold">
+
+            <p className="mx-auto mb-9 max-w-2xl text-base font-semibold leading-relaxed text-slate-600 sm:text-lg">
               {displaySubtitle}
             </p>
-            
+
             {isSuccess ? (
-              <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-6 mb-6 animate-in fade-in zoom-in duration-300 max-w-xl mx-auto">
+              <div
+                role="status"
+                className="mx-auto mb-6 max-w-xl rounded-2xl border border-emerald-200 bg-emerald-50 p-6"
+              >
                 <div className="flex flex-col items-center gap-3">
-                  <div className="w-12 h-12 bg-emerald-500/10 text-emerald-600 border border-emerald-100 rounded-full flex items-center justify-center">
-                    <CheckCircle className="w-6 h-6" />
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full border border-emerald-200 bg-emerald-500/10 text-emerald-600">
+                    <CheckCircle aria-hidden="true" className="h-6 w-6" />
                   </div>
-                  <h3 className="text-xl font-bold text-slate-950">Заявка успешно отправлена!</h3>
-                  <p className="text-slate-500 text-sm">Свяжемся с вами в течение 10 минут.</p>
+                  <h3 className="text-xl font-bold text-slate-950">
+                    {CTA_UI.successTitle}
+                  </h3>
+                  <p className="text-sm font-medium text-slate-600">
+                    {CTA_UI.successDesc}
+                  </p>
                 </div>
               </div>
             ) : (
-              <form 
+              <form
                 onSubmit={handleSubmit}
-                aria-label="Заявка на бесплатный дизайн-проект"
-                className="flex flex-col md:flex-row gap-4 w-full max-w-3xl mx-auto mb-6 items-end"
+                aria-label={CTA_UI.formAriaLabel}
+                className="mx-auto mb-6 flex w-full max-w-3xl flex-col gap-4 md:flex-row md:items-start"
                 suppressHydrationWarning
               >
-                
-                {/* Input Name */}
-                <div className="flex-1 w-full text-left space-y-2">
-                  <label htmlFor="cta-name" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider pl-1">Ваше имя</label>
+                {/* Honeypot */}
+                <input
+                  type="text"
+                  name="company_website"
+                  value={honeypot}
+                  onChange={(e) => setHoneypot(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="sr-only"
+                />
+
+                {/* Имя */}
+                <div className="w-full flex-1 space-y-1.5 text-left">
+                  <label
+                    htmlFor={nameId}
+                    className="block pl-1 text-[11px] font-bold uppercase tracking-wider text-slate-600"
+                  >
+                    {CTA_UI.nameLabel}
+                  </label>
                   <div className="relative">
-                    <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-450" />
-                    <input 
-                      id="cta-name"
+                    <User
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
+                    />
+                    <input
+                      id={nameId}
                       type="text"
-                      placeholder="Имя"
+                      autoComplete="name"
+                      placeholder={CTA_UI.namePlaceholder}
                       value={name}
                       onChange={handleNameChange}
-                      aria-describedby={nameError ? "cta-name-error" : undefined}
-                      aria-invalid={!!nameError}
-                      className={`w-full bg-white border ${nameError ? 'border-red-500 focus:border-red-500' : 'border-slate-200/80 focus:border-orange-500'} text-slate-900 rounded-2xl py-4 pl-12 pr-4 transition outline-none placeholder:text-slate-400 font-semibold text-base sm:text-sm`}
+                      aria-describedby={nameError ? nameErrorId : undefined}
+                      aria-invalid={Boolean(nameError)}
+                      className={`w-full rounded-2xl border bg-white py-3.5 pl-12 pr-4 text-base font-semibold text-slate-900 outline-none transition-colors placeholder:text-slate-400 sm:text-sm ${
+                        nameError
+                          ? "border-red-500 focus:border-red-500"
+                          : "border-slate-200 focus:border-orange-500"
+                      }`}
                       disabled={isLoading}
                       suppressHydrationWarning
                     />
                   </div>
-                  {nameError && <p id="cta-name-error" role="alert" className="text-[10px] text-red-500 font-bold pl-1">{nameError}</p>}
-                </div>
-                
-                {/* Input Phone */}
-                <div className="flex-1 w-full text-left space-y-2">
-                  <label htmlFor="cta-phone" className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider pl-1">Номер телефона</label>
-                  <div className="relative">
-                    <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-455" />
-                    <input 
-                      id="cta-phone"
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="off"
-                      placeholder="+7 (707) 000-00-00"
-                      value={phone}
-                      onChange={handlePhoneChange}
-                      aria-describedby={phoneError ? "cta-phone-error" : undefined}
-                      aria-invalid={!!phoneError}
-                      className={`w-full bg-white border ${phoneError ? 'border-red-500 focus:border-red-500' : 'border-slate-200/80 focus:border-orange-500'} text-slate-900 rounded-2xl py-4 pl-12 pr-4 transition outline-none placeholder:text-slate-400 font-semibold text-base sm:text-sm`}
-                      disabled={isLoading}
-                      suppressHydrationWarning
-                    />
-                  </div>
-                  {phoneError && <p id="cta-phone-error" role="alert" className="text-[10px] text-red-500 font-bold pl-1">{phoneError}</p>}
+                  {nameError && (
+                    <p
+                      id={nameErrorId}
+                      role="alert"
+                      className="pl-1 text-xs font-bold text-red-600"
+                    >
+                      {nameError}
+                    </p>
+                  )}
                 </div>
 
-                <Button 
-                  type="submit" 
-                  variant="solid" 
+                {/* Телефон */}
+                <div className="w-full flex-1 space-y-1.5 text-left">
+                  <label
+                    htmlFor={phoneId}
+                    className="block pl-1 text-[11px] font-bold uppercase tracking-wider text-slate-600"
+                  >
+                    {CTA_UI.phoneLabel}
+                  </label>
+                  <div className="relative">
+                    <Phone
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
+                    />
+                    <input
+                      id={phoneId}
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      placeholder={CTA_UI.phonePlaceholder}
+                      value={phone}
+                      onChange={handlePhoneChange}
+                      aria-describedby={phoneError ? phoneErrorId : undefined}
+                      aria-invalid={Boolean(phoneError)}
+                      className={`w-full rounded-2xl border bg-white py-3.5 pl-12 pr-4 text-base font-semibold text-slate-900 outline-none transition-colors placeholder:text-slate-400 sm:text-sm ${
+                        phoneError
+                          ? "border-red-500 focus:border-red-500"
+                          : "border-slate-200 focus:border-orange-500"
+                      }`}
+                      disabled={isLoading}
+                      suppressHydrationWarning
+                    />
+                  </div>
+                  {phoneError && (
+                    <p
+                      id={phoneErrorId}
+                      role="alert"
+                      className="pl-1 text-xs font-bold text-red-600"
+                    >
+                      {phoneError}
+                    </p>
+                  )}
+                </div>
+
+                <Button
+                  type="submit"
+                  variant="solid"
                   size="lg"
                   isLoading={isLoading}
-                  className="w-full md:w-auto h-[54px] min-w-[180px] bg-orange-500 hover:bg-orange-600 text-white rounded-2xl font-black text-xs uppercase tracking-wider shadow-lg active:scale-97 text-center shrink-0 border border-orange-600"
+                  className="h-[52px] w-full shrink-0 rounded-2xl text-center text-xs font-black uppercase tracking-wider shadow-lg md:mt-[22px] md:w-auto md:min-w-[180px]"
                 >
                   {buttonText}
                 </Button>
               </form>
             )}
-            
-            <div className="flex flex-wrap justify-center gap-6 mt-8 text-xs font-bold text-slate-400">
-              <div className="flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-emerald-600"/> Гарантия по договору</div>
-              <div className="flex items-center gap-1.5"><CheckCircle className="w-4 h-4 text-emerald-600"/> Без спама и наценок</div>
-              <div className="flex items-center gap-1.5"><Ruler className="w-4 h-4 text-orange-500"/> Замер и проект бесплатно</div>
+
+            {submitError && (
+              <div
+                role="alert"
+                className="mx-auto mb-6 flex max-w-xl items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-red-700"
+              >
+                <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
+                <span>{submitError}</span>
+              </div>
+            )}
+
+            <div className="mb-7 flex justify-center">
+              <TrackedWhatsAppButton
+                label={CTA_UI.whatsappLabel}
+                message={whatsappMessage}
+                source={source}
+                className="min-h-0 rounded-xl px-5 py-3 text-xs font-extrabold shadow-sm sm:text-sm"
+              />
+            </div>
+
+            <div className="flex flex-wrap justify-center gap-5 text-xs font-bold text-slate-600 sm:gap-6">
+              <div className="flex items-center gap-1.5">
+                <ShieldCheck aria-hidden="true" className="h-4 w-4 text-emerald-600" />
+                <span>{CTA_UI.guarantees[0]}</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <CheckCircle aria-hidden="true" className="h-4 w-4 text-emerald-600" />
+                <span>{CTA_UI.guarantees[1]}</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Ruler aria-hidden="true" className="h-4 w-4 text-orange-500" />
+                <span>{CTA_UI.guarantees[2]}</span>
+              </div>
             </div>
           </div>
         </div>

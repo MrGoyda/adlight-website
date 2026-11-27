@@ -4,8 +4,8 @@ export default function ContactsLoading() {
   return (
     <main className="min-h-screen bg-slate-50 font-sans pb-16">
       {/* 1. Header Skeleton */}
-      <section className="relative pt-36 pb-16 bg-white border-b border-slate-200">
-        <div className="container mx-auto px-4 space-y-6">
+      <section className="relative py-8 sm:py-10 lg:py-12 bg-white border-b border-slate-200">
+        <div className="container mx-auto px-4 space-y-4">
           {/* Breadcrumbs */}
           <div className="flex items-center gap-2">
             <Skeleton className="h-4 w-20" />

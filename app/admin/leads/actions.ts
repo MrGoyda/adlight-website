@@ -1,11 +1,12 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { LeadStatus, TransactionType, PartnerName } from "@prisma/client";
+import { LeadStatus, TransactionType, PartnerName, UserRole } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { sendMetaConversionEvent, sendYandexConversionEvent } from "@/lib/analytics";
 import { normalizePhone } from "@/lib/phoneUtils";
 import { generateLeadPipelineTasks } from "@/app/admin/tasks/actions";
+import { requireActiveUser, requireUserWithRole } from "@/lib/currentUser";
 
 export async function updateLeadStatus(
   leadId: string, 
@@ -13,6 +14,8 @@ export async function updateLeadStatus(
   rejectionReason?: string | null
 ) {
   try {
+    await requireActiveUser();
+
     await prisma.lead.update({
       where: { id: leadId },
       data: { 
@@ -42,6 +45,7 @@ export async function updateLeadStatus(
  */
 export async function updateLeadComment(leadId: string, comment: string) {
   try {
+    await requireActiveUser();
     await prisma.lead.update({
       where: { id: leadId },
       data: { comment: comment.trim() },
@@ -63,6 +67,7 @@ export async function closeLeadWithFinance(
   isBalancePaid: boolean = false
 ) {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     // Используем Prisma transaction для атомарности изменений кассы и статуса
     await prisma.$transaction(async (tx) => {
       // 1. Обновляем лид (вносим финансы и переводим в статус COMPLETED)
@@ -203,6 +208,7 @@ export async function createLeadManual(data: {
   isBalancePaid?: boolean;
 }) {
   try {
+    await requireActiveUser();
     const appDate = data.appointmentDate ? new Date(data.appointmentDate) : null;
     const dlDate = data.deadline ? new Date(data.deadline) : null;
     const cleanPhone = data.phone.trim();
@@ -295,6 +301,7 @@ export async function updateLeadDetails(
   }
 ) {
   try {
+    await requireActiveUser();
     const updateData: any = {};
     if (data.name !== undefined) updateData.name = data.name.trim();
     if (data.phone !== undefined) {
@@ -356,6 +363,7 @@ export async function updateLeadDetails(
  */
 export async function deleteLead(leadId: string) {
   try {
+    await requireActiveUser();
     await prisma.lead.update({
       where: { id: leadId },
       data: { deletedAt: new Date() },
@@ -374,6 +382,7 @@ export async function deleteLead(leadId: string) {
  */
 export async function restoreLeadFromTrash(leadId: string) {
   try {
+    await requireActiveUser();
     await prisma.lead.update({
       where: { id: leadId },
       data: { deletedAt: null },
@@ -392,6 +401,7 @@ export async function restoreLeadFromTrash(leadId: string) {
  */
 export async function permanentDeleteLead(leadId: string) {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     await prisma.$transaction(async (tx) => {
       const lead = await tx.lead.findUnique({
         where: { id: leadId },
@@ -438,6 +448,7 @@ export async function permanentDeleteLead(leadId: string) {
  */
 export async function emptyTrash() {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     const trashedLeads = await prisma.lead.findMany({
       where: { deletedAt: { not: null } },
       select: { id: true, status: true, revenue: true, expenses: true },
@@ -493,6 +504,7 @@ export async function emptyTrash() {
  */
 export async function bulkArchiveLeads(leadIds: string[], reason: string = "Массовое архивирование") {
   try {
+    await requireActiveUser();
     if (!leadIds || leadIds.length === 0) {
       return { success: true, count: 0 };
     }
@@ -518,6 +530,7 @@ export async function bulkArchiveLeads(leadIds: string[], reason: string = "Ма
  */
 export async function bulkDeleteLeads(leadIds: string[]) {
   try {
+    await requireActiveUser();
     if (!leadIds || leadIds.length === 0) {
       return { success: true, count: 0 };
     }
@@ -542,6 +555,7 @@ export async function bulkDeleteLeads(leadIds: string[]) {
  */
 export async function archiveAllStaleLeads(days: number = 14, reason: string = "Без движения более 14 дней") {
   try {
+    await requireUserWithRole([UserRole.SUPERADMIN, UserRole.ADMIN]);
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - days);
 
@@ -570,6 +584,7 @@ export async function archiveAllStaleLeads(days: number = 14, reason: string = "
  */
 export async function reactivateLead(leadId: string) {
   try {
+    await requireActiveUser();
     await prisma.lead.update({
       where: { id: leadId },
       data: {
@@ -591,6 +606,7 @@ export async function reactivateLead(leadId: string) {
  */
 export async function bulkReactivateLeads(leadIds: string[]) {
   try {
+    await requireActiveUser();
     if (!leadIds || leadIds.length === 0) return { success: true, count: 0 };
 
     const result = await prisma.lead.updateMany({
@@ -624,6 +640,7 @@ export async function convertLeadToProjectAndCompany(
   }
 ) {
   try {
+    await requireActiveUser();
     return await prisma.$transaction(async (tx) => {
       // 1. Получаем лид
       const lead = await tx.lead.findUnique({

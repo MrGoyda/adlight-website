@@ -16,16 +16,24 @@ import {
   Layers,
   Zap,
   ShieldCheck,
-  Hammer
+  Hammer,
+  Instagram,
+  Banknote
 } from "lucide-react";
 
-import { PROJECTS, CATEGORIES } from "@/lib/projectsData";
+import { CATEGORIES } from "@/lib/projectsData";
+import {
+  getPublishedPortfolioBySlug,
+  getPublishedPortfolioItems,
+  PublicPortfolioProject,
+} from "@/lib/portfolioDb";
 import CallToAction from "@/components/CallToAction";
 import ImageGallery from "@/components/ImageGallery";
 import VideoModalWrapper from "@/components/VideoModalWrapper";
 import WhatsAppButton from "@/components/WhatsAppButton";
 import { PORTFOLIO_DICT } from "@/dictionaries/portfolio";
 import BreadcrumbSchema from "@/components/services/BreadcrumbSchema";
+import InstagramVisitorOffer from "../_components/InstagramVisitorOffer";
 
 // --- ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ---
 
@@ -36,15 +44,19 @@ const getCategoryLabels = (catIds: string[]) => {
   });
 };
 
-const getRelatedProjects = (currentId: string, categories: string[]) => {
-  const others = PROJECTS.filter(p => p.id !== currentId);
+const getRelatedProjects = (
+  allProjects: PublicPortfolioProject[],
+  currentId: string,
+  categories: string[]
+) => {
+  const others = allProjects.filter((p) => p.id !== currentId);
   return others
-    .map(p => {
-      const overlap = p.categories.filter(cat => categories.includes(cat)).length;
+    .map((p) => {
+      const overlap = p.categories.filter((cat) => categories.includes(cat)).length;
       return { project: p, overlap };
     })
     .sort((a, b) => b.overlap - a.overlap)
-    .map(item => item.project)
+    .map((item) => item.project)
     .slice(0, 3);
 };
 
@@ -55,7 +67,7 @@ type Props = {
 // 1. ДИНАМИЧЕСКИЕ METADATA ДЛЯ СОЦСЕТЕЙ И ПОИСКОВИКОВ (SEO)
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const resolvedParams = await params;
-  const project = PROJECTS.find((p) => p.slug === resolvedParams.slug);
+  const project = await getPublishedPortfolioBySlug(resolvedParams.slug);
   
   if (!project) return { title: "Проект не найден" };
   
@@ -94,22 +106,29 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProjectPage({ params }: Props) {
   const resolvedParams = await params;
-  const project = PROJECTS.find((p) => p.slug === resolvedParams.slug);
+  const [project, allProjects] = await Promise.all([
+    getPublishedPortfolioBySlug(resolvedParams.slug),
+    getPublishedPortfolioItems(),
+  ]);
 
   if (!project) {
     notFound();
   }
 
-  const relatedProjects = getRelatedProjects(project.id, project.categories);
+  const relatedProjects = getRelatedProjects(allProjects, project.id, project.categories);
   const categoryLabels = getCategoryLabels(project.categories);
+  const absImageUrl = project.image.startsWith("http")
+    ? project.image
+    : `https://adlight.kz${project.image}`;
+  const priceNumber = project.priceExact || project.priceFrom;
 
   // 2. ГЕНЕРАЦИЯ SCHEMA.ORG JSON-LD (ДЛЯ ПОИСКОВЫХ СНИППЕТОВ)
-  const jsonLd = {
+  const jsonLd: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "CreativeWork",
     "name": project.title,
     "description": project.description,
-    "image": `https://adlight.kz${project.image}`,
+    "image": absImageUrl,
     "dateCreated": project.date,
     "author": {
       "@type": "Organization",
@@ -119,7 +138,30 @@ export default async function ProjectPage({ params }: Props) {
       "@type": "Place",
       "name": project.location || "Астана"
     },
-    "keywords": categoryLabels.join(", ")
+    "keywords": categoryLabels.join(", "),
+    ...(project.showPrice && priceNumber
+      ? {
+          offers: {
+            "@type": "Offer",
+            price: priceNumber,
+            priceCurrency: "KZT",
+            availability: "https://schema.org/InStock",
+            url: `https://adlight.kz/portfolio/${project.slug}`,
+          },
+        }
+      : {}),
+    ...(project.videoUrl
+      ? {
+          video: {
+            "@type": "VideoObject",
+            name: `Видеообзор проекта: ${project.title}`,
+            description: project.description,
+            thumbnailUrl: absImageUrl,
+            contentUrl: project.videoUrl,
+            uploadDate: project.date,
+          },
+        }
+      : {}),
   };
 
   return (
@@ -155,6 +197,8 @@ export default async function ProjectPage({ params }: Props) {
          <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-orange-500/[0.03] blur-[120px] rounded-full pointer-events-none"></div>
 
          <div className="container mx-auto px-4 relative z-10">
+            <InstagramVisitorOffer projectTitle={project.title} />
+
             {/* Хлебные крошки */}
             <div className="flex flex-wrap items-center gap-2 text-slate-400 text-sm mb-8">
                <Link href="/" className="hover:text-slate-900 transition font-semibold">{PORTFOLIO_DICT.breadcrumbs.home}</Link>
@@ -193,15 +237,40 @@ export default async function ProjectPage({ params }: Props) {
                            <Clock className="w-4.5 h-4.5 text-orange-600"/> <span className="text-slate-700">{project.completionTime}</span>
                         </div>
                      )}
+                     {project.showPrice && (project.priceLabel || priceNumber) && (
+                        <div className="flex items-center gap-2 px-3 py-1 rounded-xl bg-orange-50 border border-orange-200/70 text-orange-700">
+                           <Banknote className="w-4 h-4 text-orange-600"/>
+                           <span className="font-black">
+                             {project.priceLabel || `${Number(priceNumber).toLocaleString("ru-RU")} ₸`}
+                           </span>
+                        </div>
+                     )}
                   </div>
 
                   <p className="text-lg md:text-xl text-slate-500 leading-relaxed font-medium mb-8" itemProp="description">
                      {project.description}
                   </p>
 
-                  {project.videoUrl && (
-                     <div className="mb-4">
-                        <VideoModalWrapper videoUrl={project.videoUrl} />
+                  {(project.videoUrl || project.instagramUrl) && (
+                     <div className="flex flex-wrap items-center gap-3 mb-4">
+                        {project.videoUrl && (
+                           <VideoModalWrapper videoUrl={project.videoUrl} />
+                        )}
+                        {project.instagramUrl && (
+                           <a
+                              href={project.instagramUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group inline-flex items-center gap-3 pl-2 pr-6 py-2 bg-gradient-to-r from-pink-50 to-orange-50 hover:from-pink-100 hover:to-orange-100 border border-pink-200/80 text-slate-800 rounded-full shadow-xs transition-all"
+                           >
+                              <div className="w-10 h-10 bg-gradient-to-tr from-pink-600 to-orange-500 rounded-full flex items-center justify-center shadow-md shadow-pink-500/15 group-hover:scale-105 transition-transform">
+                                 <Instagram className="w-4.5 h-4.5 text-white"/>
+                              </div>
+                              <span className="font-extrabold text-sm tracking-wide">
+                                 {project.instagramCtaText || "Смотреть в Instagram"}
+                              </span>
+                           </a>
+                        )}
                      </div>
                   )}
                </div>

@@ -1,8 +1,32 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
+// In-memory rate limiting для защиты от спама кликов
+const clickRateLimitMap = new Map<string, number[]>();
+const RATE_LIMIT_WINDOW = 60 * 1000; // 1 минута
+const MAX_CLICKS_PER_WINDOW = 20;
+
 export async function POST(request: Request) {
   try {
+    const ip =
+      request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+      request.headers.get("x-real-ip") ||
+      "127.0.0.1";
+
+    const now = Date.now();
+    const timestamps = clickRateLimitMap.get(ip) || [];
+    const validTimestamps = timestamps.filter((t) => now - t < RATE_LIMIT_WINDOW);
+
+    if (validTimestamps.length >= MAX_CLICKS_PER_WINDOW) {
+      return NextResponse.json(
+        { error: "Слишком много запросов. Попробуйте позже." },
+        { status: 429 }
+      );
+    }
+
+    validTimestamps.push(now);
+    clickRateLimitMap.set(ip, validTimestamps);
+
     const body = await request.json();
     const {
       type = "whatsapp",
@@ -30,10 +54,6 @@ export async function POST(request: Request) {
     const randomDigits = Math.floor(1000 + Math.random() * 9000);
     const code = `AD-${randomDigits}`;
 
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
-      request.headers.get("x-real-ip") ||
-      null;
     const userAgent = request.headers.get("user-agent") || null;
 
     // Записываем клик в БД Supabase/Prisma

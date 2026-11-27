@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { ClientRating, FileCategory, LeadStatus, PartnerName } from "@prisma/client";
 import { r2Client, R2_BUCKET_NAME } from "@/lib/r2";
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { requireActiveUser } from "@/lib/currentUser";
 
 /**
  * Обновление основных данных лида (включая оценку заказчика).
@@ -12,6 +13,7 @@ import { DeleteObjectCommand } from "@aws-sdk/client-s3";
  */
 export async function updateLeadMainData(leadId: string, rawJson: string) {
   try {
+    await requireActiveUser();
     const data = JSON.parse(rawJson) as {
       name?: string;
       phone?: string;
@@ -94,6 +96,7 @@ export async function addLeadActivity(
   author?: string
 ) {
   try {
+    await requireActiveUser();
     if (!text.trim()) {
       return { error: "Текст записи не может быть пустым" };
     }
@@ -120,6 +123,7 @@ export async function addLeadActivity(
  */
 export async function deleteLeadActivity(activityId: string, leadId: string) {
   try {
+    await requireActiveUser();
     await prisma.leadActivity.delete({
       where: { id: activityId },
     });
@@ -140,6 +144,7 @@ export async function updateLeadActivity(
   leadId: string
 ) {
   try {
+    await requireActiveUser();
     if (!text.trim()) {
       return { error: "Текст записи не может быть пустым" };
     }
@@ -174,6 +179,7 @@ export async function saveLeadFileRecord(
   }
 ) {
   try {
+    await requireActiveUser();
     const record = await prisma.leadFile.create({
       data: {
         leadId,
@@ -199,6 +205,7 @@ export async function saveLeadFileRecord(
  */
 export async function deleteLeadFile(fileId: string, leadId: string) {
   try {
+    await requireActiveUser();
     const fileRecord = await prisma.leadFile.findUnique({
       where: { id: fileId },
     });

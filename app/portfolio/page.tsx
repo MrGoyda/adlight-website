@@ -1,5 +1,6 @@
 import { Metadata } from "next";
-import { PROJECTS, ProjectCategory } from "@/lib/projectsData";
+import { ProjectCategory } from "@/lib/projectsData";
+import { getPublishedPortfolioItems } from "@/lib/portfolioDb";
 import { PORTFOLIO_DICT } from "@/dictionaries/portfolio";
 import PortfolioClient from "./_components/PortfolioClient";
 import BreadcrumbSchema from "@/components/services/BreadcrumbSchema";
@@ -47,10 +48,12 @@ export default async function PortfolioPage({ searchParams }: Props) {
   const pageParam = Number(resolvedSearchParams.page) || 1;
   const currentPage = Math.max(1, pageParam);
 
+  const allProjects = await getPublishedPortfolioItems();
+
   // --- 1. СЕРВЕРНАЯ ФИЛЬТРАЦИЯ И СОРТИРОВКА (Server-Side Filter) ---
   const filteredProjects = activeCategory === 'all'
-    ? PROJECTS
-    : PROJECTS.filter(project => project.categories.includes(activeCategory as ProjectCategory));
+    ? allProjects
+    : allProjects.filter(project => project.categories.includes(activeCategory as ProjectCategory));
 
   const sortedProjects = [...filteredProjects].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 

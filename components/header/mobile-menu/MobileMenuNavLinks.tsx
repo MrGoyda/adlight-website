@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { COMMON_NAV_LINKS } from "@/dictionaries/common";
+import { COMMON_HEADER_DICT, COMMON_NAV_LINKS } from "@/dictionaries/common";
 
 interface MobileMenuNavLinksProps {
   onLinkClick: () => void;
@@ -13,15 +13,15 @@ export default function MobileMenuNavLinks({ onLinkClick }: MobileMenuNavLinksPr
 
   return (
     <div className="space-y-2.5">
-      <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">
-        Основные страницы
-      </h4>
+      <p className="pl-1 text-[10px] font-black uppercase tracking-widest text-slate-500">
+        {COMMON_HEADER_DICT.mobileMenu.pagesTitle}
+      </p>
       <div className="grid grid-cols-2 gap-2">
         {mainLinks.map((page) => (
           <Link
             key={page.href}
             href={page.href}
-            className="flex items-center justify-center text-sm font-extrabold text-slate-700 p-3 rounded-xl bg-slate-50 border border-slate-200/60 hover:border-orange-500/20 hover:bg-slate-100/50 hover:text-orange-600 transition duration-200 text-center active:scale-[0.97]"
+            className="flex items-center justify-center rounded-xl border border-slate-200/60 bg-slate-50 p-3 text-center text-sm font-extrabold text-slate-700 transition-colors duration-200 hover:border-orange-500/20 hover:bg-slate-100/50 hover:text-orange-600 active:scale-[0.97]"
             onClick={onLinkClick}
           >
             {page.label}
