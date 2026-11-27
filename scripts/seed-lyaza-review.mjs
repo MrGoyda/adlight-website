@@ -1,10 +1,7 @@
 import dotenv from "dotenv";
-import fs from "node:fs";
-import path from "node:path";
 import { PrismaClient, PortfolioStatus } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 
 dotenv.config({ path: ".env.local" });
 dotenv.config({ path: ".env" });
@@ -15,88 +12,52 @@ const pool = new Pool({
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
-async function uploadToR2(localFilePath, key) {
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
-  const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim();
-  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim();
-  const bucket = process.env.R2_BUCKET_NAME?.trim() || "adlight";
-  const publicUrl =
-    process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.trim() || "https://media.adlight.kz";
-
-  if (!accountId || !accessKeyId || !secretAccessKey) {
-    return `/images/portfolio/lyaza-interior/lyaza-01.webp`;
-  }
-
-  const client = new S3Client({
-    region: "auto",
-    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
-    credentials: { accessKeyId, secretAccessKey },
-  });
-
-  const body = fs.readFileSync(localFilePath);
-  await client.send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: key,
-      Body: body,
-      ContentType: "image/webp",
-      CacheControl: "public, max-age=31536000, immutable",
-    })
-  );
-
-  const finalUrl = `${publicUrl.replace(/\/$/, "")}/${key}`;
-  console.log("✅ Загружено в Cloudflare R2:", finalUrl);
-  return finalUrl;
-}
-
 async function main() {
-  const localPath = path.join(
-    process.cwd(),
-    "public/images/portfolio/lyaza-interior/lyaza-01.webp"
-  );
-  const imageUrl = await uploadToR2(
-    localPath,
-    "portfolio/lyaza-interior/lyaza-01.webp"
-  );
+  const imageUrl =
+    "https://media.adlight.kz/portfolio/lyaza-interior/lyaza-01.webp";
+  const secondImageUrl =
+    "https://media.adlight.kz/portfolio/lyaza-interior/lyaza-02.webp";
+
+  const lyazaData = {
+    title: "Интерьерная вывеска LYAZA Блаженство",
+    slug: "lyaza-interior",
+    status: PortfolioStatus.PUBLISHED,
+    isFeatured: true,
+    sortOrder: 0,
+    date: new Date("2026-09-10"),
+    publishedAt: new Date("2026-09-10"),
+    categories: ["interior", "letters", "back-lit"],
+    description:
+      "Сверхсрочный заказ за 18 часов (заявка 09.09.2026 в 23:00 — монтаж 10.09.2026 в 17:00) к стриму в Instagram: интерьерная вывеска 800×500 мм с контражурными объёмными буквами на белой ПВХ-подложке и 2 картины формата А3 в багете на подрамнике. Стоимость под ключ — 160 000 ₸.",
+    location: "г. Астана, ЖК Madi, ул. Култегин, 10",
+    completionTime: "18 часов",
+    priceExact: 160000,
+    priceLabel: "160 000 ₸",
+    showPrice: true,
+    challenge:
+      "Клиентка обратилась 9 сентября 2026 года в 23:00 со срочным заказом к эфиру в Instagram на следующий день и прислала визуализацию из ChatGPT — объёмные буквы с контражуром прямо на стене. Однако в помещении не было возможности провести скрытую проводку за стеной, поэтому прямой монтаж букв без проводов был невозможен.",
+    process:
+      "Предложили технологичное решение: изготовить подложку из ПВХ с белой плёнкой под цвет стены, чтобы замаскировать основание и полностью спрятать всю проводку за подложкой. Сами буквы выполнили по проверенной технологии с выборкой в ПВХ 20 мм, лицевым чёрным акрилом 3 мм, задником из белого акрила 3 мм и линзованными 3-диодными модулями 1.5W.",
+    solution:
+      "Ровно через 18 часов после ночной заявки — 10 сентября 2026 года в 17:00 — смонтировали интерьерную вывеску 800×500 мм со скрытой коммутацией за подложкой и две интерьерные картины на подрамнике с багетом формата А3. Весь комплект под ключ обошёлся в 160 000 ₸.",
+    techSpecs: {
+      face: "Чёрный акрил 3 мм",
+      body: "ПВХ 20 мм с выборкой + задник белый акрил 3 мм на белой ПВХ-подложке (800×500 мм) + 2 картины А3 на подрамнике с багетом",
+      light: "Линзованные 3-диодные модули 1.5W тёплого контражурного свечения",
+      mount: "Белая ПВХ-подложка на стену со скрытой проводкой за основанием",
+      warranty: "12 месяцев",
+    },
+    coverImage: imageUrl,
+    seoAlt:
+      "Интерьерная вывеска LYAZA Блаженство 800×500 мм с контражуром на белой ПВХ-подложке и 2 картины А3 в ЖК Madi, Астана — кейс ADLight",
+    gallery: [imageUrl, secondImageUrl],
+    relatedServiceSlug: "interior",
+  };
 
   const portfolioItem = await prisma.portfolioItem.upsert({
     where: { slug: "lyaza-interior" },
-    create: {
-      title: "Интерьерная вывеска LYAZA Блаженство",
-      slug: "lyaza-interior",
-      status: PortfolioStatus.PUBLISHED,
-      isFeatured: true,
-      sortOrder: 0,
-      date: new Date("2026-09-20"),
-      publishedAt: new Date("2026-09-20"),
-      categories: ["interior", "letters"],
-      description:
-        "Срочное изготовление интерьерной световой вывески «LYAZA Блаженство» и 2 интерьерных постеров для бутика в Астане.",
-      location: "г. Астана",
-      completionTime: "2 дня",
-      challenge:
-        "Экстренно оформить витринную стену бутика: изготовить светящуюся интерьерную вывеску и два декоративных постера в едином стиле.",
-      solution:
-        "Подсказали оптимальное решение по композиции и подсветке, изготовили световую панель с объёмными буквами «LYAZA Блаженство» и два постера в рамках в максимально сжатые сроки.",
-      techSpecs: {
-        face: "Тёмный акрил / ПВХ + светорассеивающая подложка",
-        body: "Композит / акрил",
-        light: "Контражурная и внутренняя LED-подсветка IP67",
-        mount: "Настенный интерьерный монтаж над полками",
-        warranty: "12 месяцев",
-      },
-      coverImage: imageUrl,
-      seoAlt:
-        "Интерьерная световая вывеска «LYAZA Блаженство» и два постера для бутика в Астане — кейс ADLight",
-      gallery: [imageUrl],
-      relatedServiceSlug: "interior",
-    },
-    update: {
-      coverImage: imageUrl,
-      gallery: [imageUrl],
-      status: PortfolioStatus.PUBLISHED,
-      isFeatured: true,
-    },
+    create: lyazaData,
+    update: lyazaData,
   });
 
   console.log("✅ Кейс в PortfolioItem:", portfolioItem.id, portfolioItem.slug);
@@ -109,7 +70,7 @@ async function main() {
 
   const reviewData = {
     authorName: "Ажар Аман",
-    authorRole: "LYAZA Блаженство • Интерьерная вывеска",
+    authorRole: "LYAZA Блаженство • г. Астана, ЖК Madi, ул. Култегин, 10",
     rating: 5,
     text: "Нашла по отзывам через чат GPT. Сразу заказала и объяснила что это экстренно. Ребята на скорую руку сделали и качественно и быстро. Даже подсказали как будет лучше сделать. Заказала 2 картинки и 1 надпись. Качественно и не дорого)",
     publishedAt: new Date("2026-09-20"),

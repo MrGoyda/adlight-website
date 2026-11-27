@@ -37,6 +37,7 @@ export function buildPortfolioItemListJsonLd({
           description: project.description,
           image: absImg,
           dateCreated: project.date,
+          datePublished: project.date,
           url: itemUrl,
           genre: getPortfolioCategoryLabel(project.categories[0]),
           locationCreated: {

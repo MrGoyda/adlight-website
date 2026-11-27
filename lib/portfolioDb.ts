@@ -3,7 +3,10 @@ import { unstable_cache } from "next/cache";
 import { PortfolioStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { PROJECTS, Project, ProjectCategory } from "@/lib/projectsData";
-import { mapStaticPortfolioFallback } from "@/lib/portfolioUtils";
+import {
+  getPrimaryCategoryId,
+  mapStaticPortfolioFallback,
+} from "@/lib/portfolioUtils";
 
 export interface CaseReviewDto {
   id: string;
@@ -242,4 +245,143 @@ export async function getHomepagePortfolioData(
       totalCount: fallback.length,
     };
   }
+}
+
+export interface RelatedPortfolioCard {
+  id: string;
+  slug: string;
+  title: string;
+  image: string;
+  seoAlt?: string;
+  categories: string[];
+  location?: string;
+  completionTime?: string;
+  priceFrom?: number | null;
+  priceExact?: number | null;
+  priceLabel?: string | null;
+  showPrice: boolean;
+  isFeatured: boolean;
+}
+
+const getPublishedPortfolioCards = unstable_cache(
+  async (): Promise<RelatedPortfolioCard[]> => {
+    try {
+      const records = await prisma.portfolioItem.findMany({
+        where: { status: PortfolioStatus.PUBLISHED },
+        orderBy: [{ sortOrder: "asc" }, { date: "desc" }],
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          coverImage: true,
+          seoAlt: true,
+          categories: true,
+          location: true,
+          completionTime: true,
+          priceFrom: true,
+          priceExact: true,
+          priceLabel: true,
+          showPrice: true,
+          isFeatured: true,
+        },
+      });
+
+      if (!records.length) {
+        return mapStaticFallback().map((p) => ({
+          id: p.id,
+          slug: p.slug,
+          title: p.title,
+          image: p.image,
+          seoAlt: p.seoAlt,
+          categories: p.categories,
+          location: p.location,
+          completionTime: p.completionTime,
+          priceFrom: p.priceFrom,
+          priceExact: p.priceExact,
+          priceLabel: p.priceLabel,
+          showPrice: p.showPrice,
+          isFeatured: p.isFeatured,
+        }));
+      }
+
+      return records.map((r) => ({
+        id: r.id,
+        slug: r.slug,
+        title: r.title,
+        image: r.coverImage,
+        seoAlt: r.seoAlt || `${r.title} — наружная реклама ADLight Астана`,
+        categories: r.categories.length ? r.categories : ["letters"],
+        location: r.location || undefined,
+        completionTime: r.completionTime || undefined,
+        priceFrom: r.priceFrom,
+        priceExact: r.priceExact,
+        priceLabel: r.priceLabel,
+        showPrice: r.showPrice,
+        isFeatured: r.isFeatured,
+      }));
+    } catch (error) {
+      console.error("[getPublishedPortfolioCards] Fallback to static:", error);
+      return mapStaticFallback().map((p) => ({
+        id: p.id,
+        slug: p.slug,
+        title: p.title,
+        image: p.image,
+        seoAlt: p.seoAlt,
+        categories: p.categories,
+        location: p.location,
+        completionTime: p.completionTime,
+        priceFrom: p.priceFrom,
+        priceExact: p.priceExact,
+        priceLabel: p.priceLabel,
+        showPrice: p.showPrice,
+        isFeatured: p.isFeatured,
+      }));
+    }
+  },
+  ["published-portfolio-cards"],
+  { revalidate: 300, tags: ["portfolio"] }
+);
+
+/**
+ * Подбирает похожие проекты без загрузки тяжёлых текстовых полей и галерей.
+ * Приоритет: совпадение основной категории (+3), совпадение тегов (+1),
+ * наличие открытой цены (+1), избранный статус (+0.5).
+ */
+export async function getRelatedPortfolioProjects(
+  currentId: string,
+  categories: string[],
+  limit = 3
+): Promise<RelatedPortfolioCard[]> {
+  const cards = await getPublishedPortfolioCards();
+  const currentPrimary = getPrimaryCategoryId(categories);
+  const currentSet = new Set(categories);
+
+  return cards
+    .filter((p) => p.id !== currentId)
+    .map((p, index) => {
+      const candidatePrimary = getPrimaryCategoryId(p.categories);
+      let score = 0;
+
+      if (currentPrimary && candidatePrimary === currentPrimary) {
+        score += 3;
+      }
+
+      for (const cat of p.categories) {
+        if (cat !== currentPrimary && currentSet.has(cat)) {
+          score += 1;
+        }
+      }
+
+      if (p.showPrice && (p.priceLabel || p.priceExact || p.priceFrom)) {
+        score += 1;
+      }
+      if (p.isFeatured) {
+        score += 0.5;
+      }
+
+      return { card: p, score, index };
+    })
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .slice(0, limit)
+    .map((item) => item.card);
 }

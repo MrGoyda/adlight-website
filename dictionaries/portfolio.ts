@@ -25,6 +25,7 @@ export const PORTFOLIO_DICT = {
   },
   filters: {
     ariaLabel: "Фильтр проектов по категориям",
+    tagsAriaLabel: "Фильтр по технологиям и услугам",
     scrollLeft: "Скролл фильтра влево",
     scrollRight: "Скролл фильтра вправо",
   },

@@ -26,6 +26,19 @@ interface CaseHeroProps {
   pageUrl: string;
 }
 
+function formatCaseDate(isoDate: string, fallbackYear: string): string {
+  const parsed = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) {
+    return `${fallbackYear} ${PORTFOLIO_DICT.caseDetails.yearSuffix}`;
+  }
+  return new Intl.DateTimeFormat("ru-RU", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(parsed);
+}
+
 export function CaseHero({ project, pageUrl }: CaseHeroProps) {
   const formattedPrice = formatPortfolioPrice(project);
 
@@ -92,7 +105,7 @@ export function CaseHero({ project, pageUrl }: CaseHeroProps) {
               <div className="flex items-center gap-2">
                 <Calendar aria-hidden="true" className="w-4 h-4 text-orange-600" />
                 <time dateTime={project.date} className="text-slate-700">
-                  {project.year} {PORTFOLIO_DICT.caseDetails.yearSuffix}
+                  {formatCaseDate(project.date, project.year)}
                 </time>
               </div>
               {project.completionTime && (

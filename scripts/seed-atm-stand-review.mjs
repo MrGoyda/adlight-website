@@ -1,10 +1,7 @@
 import dotenv from "dotenv";
-import fs from "node:fs";
-import path from "node:path";
 import { PrismaClient, PortfolioStatus } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 
 dotenv.config({ path: ".env.local" });
 dotenv.config({ path: ".env" });
@@ -15,111 +12,59 @@ const pool = new Pool({
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
-async function uploadFileToR2(localFilePath, key, contentType) {
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
-  const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim();
-  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim();
-  const bucket = process.env.R2_BUCKET_NAME?.trim() || "adlight";
-  const publicUrl =
-    process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.trim() || "https://media.adlight.kz";
-
-  if (!accountId || !accessKeyId || !secretAccessKey) {
-    throw new Error("Переменные Cloudflare R2 не заданы в .env.local");
-  }
-
-  const client = new S3Client({
-    region: "auto",
-    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
-    credentials: { accessKeyId, secretAccessKey },
-  });
-
-  const body = fs.readFileSync(localFilePath);
-  await client.send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: key,
-      Body: body,
-      ContentType: contentType,
-      CacheControl: "public, max-age=31536000, immutable",
-    })
-  );
-
-  const finalUrl = `${publicUrl.replace(/\/$/, "")}/${key}`;
-  console.log("✅ Загружено в Cloudflare R2:", finalUrl);
-  return finalUrl;
-}
-
 async function main() {
-  const baseDir = path.join(process.cwd(), "public/images/portfolio/atm-exhibition-stand");
-  const videoSourcePath =
-    "C:/Users/user/.gemini/antigravity/brain/df521817-37be-443a-a402-301c8a525499/.user_uploaded/media_1795670261434_7048675b.mp4";
-
-  const [coverUrl, lettersUrl, processUrl, videoUrl] = await Promise.all([
-    uploadFileToR2(
-      path.join(baseDir, "stand-cover.webp"),
-      "portfolio/atm-exhibition-stand/stand-cover.webp",
-      "image/webp"
-    ),
-    uploadFileToR2(
-      path.join(baseDir, "stand-letters.webp"),
-      "portfolio/atm-exhibition-stand/stand-letters.webp",
-      "image/webp"
-    ),
-    uploadFileToR2(
-      path.join(baseDir, "stand-process.webp"),
-      "portfolio/atm-exhibition-stand/stand-process.webp",
-      "image/webp"
-    ),
-    uploadFileToR2(
-      videoSourcePath,
-      "portfolio/atm-exhibition-stand/stand-video.mp4",
-      "video/mp4"
-    ),
-  ]);
+  const coverUrl =
+    "https://media.adlight.kz/portfolio/atm-exhibition-stand/stand-cover.webp";
+  const lettersUrl =
+    "https://media.adlight.kz/portfolio/atm-exhibition-stand/stand-letters.webp";
+  const processUrl =
+    "https://media.adlight.kz/portfolio/atm-exhibition-stand/stand-process.webp";
+  const videoUrl =
+    "https://media.adlight.kz/portfolio/atm-exhibition-stand/stand-video.mp4";
 
   const gallery = [coverUrl, lettersUrl, processUrl];
 
+  const atmData = {
+    title: "Выставочный стенд и ресепшн ATM (LiuGong)",
+    slug: "atm-exhibition-stand",
+    status: PortfolioStatus.PUBLISHED,
+    isFeatured: true,
+    sortOrder: 0,
+    date: new Date("2026-09-03"),
+    publishedAt: new Date("2026-09-03"),
+    categories: ["stands"],
+    description:
+      "Срочное изготовление и доставка выставочного стенда (1500×2500 мм) и стойки ресепшн (945×1920 мм) с инкрустацией и тёплой подсветкой для ATM (LiuGong) в EXPO Center за 2 выходных дня. Стоимость проекта — 450 000 ₸.",
+    location: "г. Астана, EXPO Center",
+    completionTime: "2 дня",
+    priceExact: 450000,
+    priceLabel: "450 000 ₸",
+    showPrice: true,
+    challenge:
+      "Из-за долгого внутреннего согласования стоимости и эскизов на стороне заказчика на производство и доставку комплекта в астанинский EXPO Center оставалось всего 2 выходных дня. Требовалось изготовить крупный фотостенд 1500×2500 мм и стойку ресепшн 945×1920 мм с инкрустированными логотипами без потери качества.",
+    process:
+      "Каркас и панели стенда и ресепшена изготовили из ПВХ 20 мм. Для графики применили плотную виниловую плёнку с УФ-печатью в 200% заливки для глубокой фактуры и чёткости, а стойку ресепшн обтянули плёнкой с текстурой под дерево. Объёмные логотипы с инкрустацией вырезали из прозрачного акрила 10 мм и цветного акрила 3 мм, смонтировав тёплую светодиодную ленту 12V и преобразователи 220→12V 250W с запасом мощности 30%.",
+    solution:
+      "За 2 выходных дня полностью собрали, протестировали и доставили в EXPO Center готовый выставочный стенд 1500×2500 мм и ресепшн 945×1920 мм под дерево с инкрустированными логотипами и тёплой подсветкой. Бюджет проекта составил 450 000 ₸.",
+    techSpecs: {
+      face: "Плотная виниловая плёнка с УФ-печатью 200%, плёнка с фактурой под дерево (ресепшн), инкрустация: прозрачный акрил 10 мм + цветной акрил 3 мм",
+      body: "ПВХ 20 мм (стенд 1500×2500 мм, ресепшн 945×1920 мм)",
+      light: "Тёплая светодиодная лента 12V, преобразователи 220→12V 250W с запасом мощности 30%",
+      mount: "Сборно-разборная выставочная конструкция с доставкой в EXPO Center",
+      warranty: "12 месяцев",
+    },
+    coverImage: coverUrl,
+    seoAlt:
+      "Выставочный стенд 1500×2500 мм и ресепшн 945×1920 мм под дерево для ATM (LiuGong) в EXPO Center, Астана — кейс ADLight",
+    gallery,
+    videoUrl,
+    relatedServiceSlug: "exhibition-stands",
+  };
+
   const portfolioItem = await prisma.portfolioItem.upsert({
     where: { slug: "atm-exhibition-stand" },
-    create: {
-      title: "Выставочный стенд и ресепшн ATM (LiuGong)",
-      slug: "atm-exhibition-stand",
-      status: PortfolioStatus.PUBLISHED,
-      isFeatured: true,
-      sortOrder: 0,
-      date: new Date("2026-09-08"),
-      publishedAt: new Date("2026-09-08"),
-      categories: ["stands", "interior", "letters"],
-      description:
-        "Срочное изготовление светового выставочного стенда и ресепшена для ATM Agrotechmanagement (LiuGong 777A Plus) за 2 дня в Астане.",
-      location: "г. Астана",
-      completionTime: "2 дня",
-      challenge:
-        "В максимально сжатые сроки перед выставкой изготовить презентабельный световой стенд и стойку ресепшн с объёмным логотипом ATM и брендингом техники LiuGong.",
-      solution:
-        "Оперативно выполнили ЧПУ-резку акриловых букв ATM на композите, широкоформатную печать постера LiuGong 777A Plus и собрали световую конструкцию с контурной подсветкой и стойкой ресепшн.",
-      techSpecs: {
-        face: "Алюмокомпозит + широкоформатная печать + цветной акрил",
-        body: "Металлокаркас, ПВХ, композит",
-        light: "Контурная LED-подсветка по периметру стенда и ресепшена",
-        mount: "Мобильная сборно-разборная выставочная конструкция",
-        warranty: "12 месяцев",
-      },
-      coverImage: coverUrl,
-      seoAlt:
-        "Световой выставочный стенд и ресепшн ATM Agrotechmanagement LiuGong — изготовление за 2 дня в Астане ADLight",
-      gallery,
-      videoUrl,
-      relatedServiceSlug: "exhibition-stands",
-    },
-    update: {
-      categories: ["stands", "interior", "letters"],
-      coverImage: coverUrl,
-      gallery,
-      videoUrl,
-      status: PortfolioStatus.PUBLISHED,
-      isFeatured: true,
-    },
+    create: atmData,
+    update: atmData,
   });
 
   console.log("✅ Кейс в PortfolioItem:", portfolioItem.id, portfolioItem.slug);
@@ -132,7 +77,7 @@ async function main() {
 
   const reviewData = {
     authorName: "Алина Решетникова",
-    authorRole: "ATM • Выставочный стенд и ресепшн",
+    authorRole: "ATM • г. Астана, EXPO Center",
     rating: 5,
     text: "Все очень круто, ребята молодцы, за супееер сжатые сроки (буквально пару дней) сделали шикарный стенд и ресепшен. Хочу отметить качество материалов и сборку. Спасибо вам огромное!",
     publishedAt: new Date("2026-09-08"),

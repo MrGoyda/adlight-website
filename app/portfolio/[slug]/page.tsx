@@ -4,8 +4,7 @@ import type { Metadata } from "next";
 import type { ProjectCategory } from "@/lib/projectsData";
 import {
   getPublishedPortfolioBySlug,
-  getPublishedPortfolioItems,
-  type PublicPortfolioProject,
+  getRelatedPortfolioProjects,
 } from "@/lib/portfolioDb";
 import {
   getPortfolioCategoryLabel,
@@ -25,22 +24,6 @@ import { CaseHero } from "./_components/CaseHero";
 import { CaseNarrative } from "./_components/CaseNarrative";
 import { CaseSidebar } from "./_components/CaseSidebar";
 import { RelatedCasesSection } from "./_components/RelatedCasesSection";
-
-function getRelatedProjects(
-  allProjects: PublicPortfolioProject[],
-  currentId: string,
-  categories: string[]
-) {
-  return allProjects
-    .filter((p) => p.id !== currentId)
-    .map((p) => ({
-      project: p,
-      overlap: p.categories.filter((cat) => categories.includes(cat)).length,
-    }))
-    .sort((a, b) => b.overlap - a.overlap)
-    .map((item) => item.project)
-    .slice(0, 3);
-}
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -119,19 +102,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProjectPage({ params }: Props) {
   const { slug } = await params;
-  const [project, allProjects] = await Promise.all([
-    getPublishedPortfolioBySlug(slug),
-    getPublishedPortfolioItems(),
-  ]);
+  const project = await getPublishedPortfolioBySlug(slug);
 
   if (!project) {
     notFound();
   }
 
-  const relatedProjects = getRelatedProjects(
-    allProjects,
+  const relatedProjects = await getRelatedPortfolioProjects(
     project.id,
-    project.categories
+    project.categories,
+    3
   );
   const categoryLabels = project.categories.map((id) =>
     getPortfolioCategoryLabel(id, id)

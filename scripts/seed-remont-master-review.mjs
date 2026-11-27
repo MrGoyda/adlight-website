@@ -50,53 +50,49 @@ async function uploadToR2IfConfigured(localFilePath, key) {
 }
 
 async function main() {
-  const localPath = path.join(
-    process.cwd(),
-    "public/images/portfolio/remont-master-pro/remont-master-pro-01.webp"
-  );
-  const imageUrl = await uploadToR2IfConfigured(
-    localPath,
-    "portfolio/remont-master-pro/remont-master-pro-01.webp"
-  );
+  const imageUrl =
+    "https://media.adlight.kz/portfolio/remont-master-pro/remont-master-pro-01.webp";
+
+  const remontData = {
+    title: "Remont Master Pro",
+    slug: "remont-master-pro",
+    status: PortfolioStatus.PUBLISHED,
+    isFeatured: true,
+    sortOrder: 0,
+    date: new Date("2026-10-06"),
+    publishedAt: new Date("2026-10-06"),
+    categories: ["letters", "face-lit", "non-lit"],
+    description:
+      "Комбинированная фасадная вывеска 1700×450 мм для сервисного центра Remont Master Pro в Астане: объёмные световые буквы с лицевым свечением и нижний пояс псевдообъёмных несветовых букв на лёгком алюминиевом профиле.",
+    location: "г. Астана, пр. Кабанбай батыра, 51",
+    completionTime: "5 рабочих дней",
+    priceExact: 240000,
+    priceLabel: "240 000 ₸",
+    showPrice: true,
+    challenge:
+      "Оформить входную группу сервисного центра на пр. Кабанбай батыра, 51 заметной вывеской 1700×450 мм с контрастной типографикой и защитой несущей конструкции от коррозии в условиях астанинского климата, уложившись в сжатый срок — 5 рабочих дней.",
+    process:
+      "Изготовили основной логотип в виде объёмных букв с лицевым свечением и нижнюю информационную строку в формате псевдообъёмных несветовых букв. Борта выкрасили чёрной матовой краской Arton, смонтировали конструкцию на серый алюминиевый профиль и укомплектовали блоком питания с 30% запасом мощности.",
+    solution:
+      "Двухуровневая вывеска 1700×450 мм под ключ за 240 000 ₸: верхний ярус — объёмные буквы с ярким лицевым свечением, нижний — чёткие псевдообъёмные несветовые буквы. Серый алюминиевый профиль не ржавеет со временем и делает раму максимально лёгкой при высокой жёсткости.",
+    techSpecs: {
+      face: "Верх: белый акрил 3 мм; низ (псевдообъём): основа ПВХ 8 мм + белый акрил 3 мм",
+      body: "Борта — ПВХ 3 мм (плотность 0.60), окрашены чёрной матовой краской Arton; задник — ПВХ 8 мм (плотность 0.45)",
+      light: "Белые 3-точечные линзовые светодиоды 1.5W; преобразователь 220→12V 200W с запасом мощности 30%",
+      mount: "Серый алюминиевый профиль (не ржавеет со временем, лёгкий вес), габарит 1700×450 мм",
+      warranty: "12 месяцев официальной гарантии на электрику и конструкцию",
+    },
+    coverImage: imageUrl,
+    seoAlt:
+      "Объёмные световые буквы Remont Master Pro 1700×450 мм на сером алюминиевом профиле, пр. Кабанбай батыра, 51, Астана — кейс ADLight",
+    gallery: [imageUrl],
+    relatedServiceSlug: "volume-letters/face-lit",
+  };
 
   const portfolioItem = await prisma.portfolioItem.upsert({
     where: { slug: "remont-master-pro" },
-    create: {
-      title: "Remont Master Pro",
-      slug: "remont-master-pro",
-      status: PortfolioStatus.PUBLISHED,
-      isFeatured: true,
-      sortOrder: 0,
-      date: new Date("2026-10-06"),
-      publishedAt: new Date("2026-10-06"),
-      categories: ["letters"],
-      description:
-        "Объёмные световые буквы «Remont Master Pro — Техниканы жөндеу • Ремонт техники» на витражном фасаде в Астане.",
-      location: "г. Астана",
-      completionTime: "5 дней",
-      challenge:
-        "Установить контрастную двуязычную вывеску на остеклённый входной проём без перегрузки фасада и с чёткой читаемостью с улицы.",
-      solution:
-        "Изготовили объёмные световые буквы со светорассеивающим белым акриловым лицом и тёмным бортом на тонкой окрашенной металлораме в цвет витража.",
-      techSpecs: {
-        face: "Акрил светорассеивающий 3 мм",
-        body: "ПВХ / Алюминиевый профиль",
-        light: "Светодиодные модули IP67",
-        mount: "Тонкий окрашенный металлокаркас на витраж",
-        warranty: "24 месяца",
-      },
-      coverImage: imageUrl,
-      seoAlt:
-        "Объёмные световые буквы «Remont Master Pro» на витражном фасаде в Астане — кейс ADLight",
-      gallery: [imageUrl],
-      relatedServiceSlug: "volume-letters",
-    },
-    update: {
-      coverImage: imageUrl,
-      gallery: [imageUrl],
-      status: PortfolioStatus.PUBLISHED,
-      isFeatured: true,
-    },
+    create: remontData,
+    update: remontData,
   });
 
   console.log("✅ Кейс в PortfolioItem:", portfolioItem.id, portfolioItem.slug);
@@ -109,7 +105,7 @@ async function main() {
 
   const reviewData = {
     authorName: "Zanar Abenova",
-    authorRole: "Remont Master Pro • 6 октября 2026",
+    authorRole: "Remont Master Pro • г. Астана, пр. Кабанбай батыра, 51",
     rating: 5,
     text: "Добрый день! Долго выбирали, где заказать вывеску, в итоге обратились сюда и не пожалели. Объёмные буквы получились именно такими, как хотели. На фасаде смотрятся очень красиво и заметно. Спасибо за качественную работу и хорошее отношение!",
     publishedAt: new Date("2026-10-06"),

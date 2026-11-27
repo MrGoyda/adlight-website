@@ -129,7 +129,7 @@ export default function PortfolioClient({
 
   const scrollToGrid = () => {
     if (!casesSectionRef.current) return;
-    const headerOffset = window.innerWidth >= 1024 ? 200 : 150;
+    const headerOffset = window.innerWidth >= 1024 ? 220 : 180;
     const offsetTop =
       casesSectionRef.current.getBoundingClientRect().top +
       window.scrollY -
@@ -392,7 +392,11 @@ export default function PortfolioClient({
 
           {/* Вторичный фильтр по тегам технологий (показываем только теги с реальными кейсами) */}
           {availableTagIds.length > 0 && (
-            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5">
+            <div
+              role="group"
+              aria-label={PORTFOLIO_DICT.filters.tagsAriaLabel}
+              className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5"
+            >
               {PORTFOLIO_TAGS.filter((t) => availableTagIds.includes(t.id)).map((tag) => {
                 const isSelected = activeCategory === tag.id;
                 return (

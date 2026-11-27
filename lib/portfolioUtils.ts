@@ -34,6 +34,16 @@ export function formatPortfolioPrice(
 }
 
 /**
+ * Возвращает ID основной категории проекта (из CATEGORIES), игнорируя второстепенные теги.
+ */
+export function getPrimaryCategoryId(categories: string[]): string | undefined {
+  return (
+    categories.find((id) => CATEGORIES.some((c) => c.id === id)) ??
+    categories[0]
+  );
+}
+
+/**
  * Возвращает человекочитаемое название категории портфолио.
  */
 export function getPortfolioCategoryLabel(
@@ -57,10 +67,16 @@ export function toAbsoluteMediaUrl(pathOrUrl: string): string {
 }
 
 /**
- * Сокращает адрес объекта до компактного ориентира для карточки (например, "БЦ Москва").
+ * Сокращает адрес объекта, убирая ведущий префикс города (например, "г. Астана, пр. Кабанбай батыра, 51" -> "пр. Кабанбай батыра, 51").
  */
 export function getPortfolioShortLocation(location?: string): string | null {
   if (!location) return null;
-  const parts = location.split(",");
-  return (parts[1]?.trim() || location).trim();
+  const parts = location
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length > 1 && /^(г\.\s*)?астана$/i.test(parts[0])) {
+    return parts.slice(1).join(", ");
+  }
+  return location.trim();
 }
