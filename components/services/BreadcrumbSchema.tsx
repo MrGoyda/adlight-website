@@ -1,4 +1,5 @@
 import React from "react";
+import { SITE_URL } from "@/config/site";
 
 export interface BreadcrumbItem {
   name: string;
@@ -13,12 +14,14 @@ export default function BreadcrumbSchema({ items }: BreadcrumbSchemaProps) {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
-    "itemListElement": items.map((item, idx) => ({
+    itemListElement: items.map((item, idx) => ({
       "@type": "ListItem",
-      "position": idx + 1,
-      "name": item.name,
-      "item": item.item
-    }))
+      position: idx + 1,
+      name: item.name,
+      item: item.item.startsWith("http")
+        ? item.item
+        : `${SITE_URL}${item.item.startsWith("/") ? "" : "/"}${item.item}`,
+    })),
   };
 
   return (
