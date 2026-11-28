@@ -1,6 +1,7 @@
 // Server Component — нет хуков/браузерных API
 
-import { CheckCircle, Info, MapPin, Layout, Ruler } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, CheckCircle, Info, MapPin, Layout, Ruler } from "lucide-react";
 import Card from "@/components/ui/Card";
 import Typography from "@/components/ui/Typography";
 import FadeIn from "@/components/ui/FadeIn";
@@ -48,7 +49,7 @@ export default function DesignCodeRules() {
                   {rule.badge}
                 </div>
                 
-                <Typography variant="h3" className="mb-6 text-xl tracking-tight text-slate-955 font-bold">
+                <Typography variant="h3" className="mb-6 text-xl tracking-tight text-slate-950 font-bold">
                   {rule.title}
                 </Typography>
                 
@@ -70,6 +71,20 @@ export default function DesignCodeRules() {
                     );
                   })}
                 </ul>
+                {rule.links && rule.links.length > 0 && (
+                  <div className="mt-6 pt-4 border-t border-slate-100 flex flex-wrap gap-2 relative z-10">
+                    {rule.links.map((link) => (
+                      <Link
+                        key={link.href}
+                        href={link.href}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50/70 hover:bg-orange-100/70 px-3 py-1.5 rounded-full transition-colors"
+                      >
+                        <span>{link.label}</span>
+                        <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                      </Link>
+                    ))}
+                  </div>
+                )}
               </Card>
             </FadeIn>
           ))}

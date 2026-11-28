@@ -103,7 +103,7 @@ function HighwayTable() {
         itemScope
         itemType="https://schema.org/Table"
       >
-        <caption className="sr-only">{t.art655.highwayTitle}</caption>
+        <caption itemProp="name" className="sr-only">{t.art655.highwayTitle}</caption>
         <thead>
           <tr className="bg-slate-900 text-white">
             <th scope="col" className="text-left px-5 py-3.5 font-semibold text-sm rounded-tl-xl w-12 text-slate-400">
@@ -154,7 +154,7 @@ function LocationTable() {
         itemScope
         itemType="https://schema.org/Table"
       >
-        <caption className="sr-only">{t.art655.locationTitle}</caption>
+        <caption itemProp="name" className="sr-only">{t.art655.locationTitle}</caption>
         <thead>
           <tr className="bg-slate-900 text-white">
             <th scope="col" className="text-left px-4 py-3.5 font-semibold text-xs text-slate-400 rounded-tl-xl w-12">
@@ -258,13 +258,7 @@ export default function DesignCodeFees() {
       id="fees"
       className="py-24 bg-slate-50 border-t border-slate-200 scroll-mt-20"
       aria-labelledby="fees-heading"
-      itemScope
-      itemType="https://schema.org/Article"
     >
-      {/* Schema.org невидимые мета — значения берём из словаря */}
-      <meta itemProp="name" content={t.title} />
-      <meta itemProp="description" content={t.subtitle} />
-
       <div className="container mx-auto px-4">
 
         {/* HEADER */}
@@ -277,11 +271,10 @@ export default function DesignCodeFees() {
             <h2
               id="fees-heading"
               className="text-3xl md:text-4xl font-black text-slate-950 mb-4 tracking-tight"
-              itemProp="headline"
             >
               {t.title}
             </h2>
-            <p className="text-slate-500 text-base leading-relaxed" itemProp="abstract">
+            <p className="text-slate-500 text-base leading-relaxed">
               {t.subtitle}
             </p>
           </div>

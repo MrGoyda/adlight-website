@@ -23,7 +23,7 @@ export default function DesignCodeHeroButtons() {
          </Button>
          
          <Button 
-            href="#check" 
+            href="#algorithm" 
             variant="secondary"
             size="xl"
             leftIcon={<Search className="w-5 h-5"/>}

@@ -3,7 +3,7 @@
 import LinkNext from "next/link";
 import Image from "next/image";
 import { ChevronRight, BookOpen } from "lucide-react";
-import DesignCodeHeroButtons from "@/components/DesignCodeHeroButtons";
+import HeroCtaButtons from "@/components/sections/Hero/HeroCtaButtons";
 import { DESIGN_CODE_TEXTS } from "@/dictionaries/design-code";
 import FadeIn from "@/components/ui/FadeIn";
 import { getCdnUrl } from "@/lib/serverUtils";
@@ -65,7 +65,17 @@ export default function DesignCodeHero() {
                </FadeIn>
                
                <FadeIn direction="up" delay={400}>
-                 <DesignCodeHeroButtons />
+                 <HeroCtaButtons
+                   justifyStart
+                   consultationLabel={DESIGN_CODE_TEXTS.hero.btnConsult}
+                   consultationSource={DESIGN_CODE_TEXTS.hero.modal.source}
+                   consultationTitle={DESIGN_CODE_TEXTS.hero.modal.title}
+                   consultationSubtitle={DESIGN_CODE_TEXTS.hero.modal.subtitle}
+                   consultationButtonText={DESIGN_CODE_TEXTS.hero.modal.btnText}
+                   whatsappLabel={DESIGN_CODE_TEXTS.hero.whatsappLabel}
+                   whatsappMessage={DESIGN_CODE_TEXTS.hero.whatsappMessage}
+                   whatsappSource={DESIGN_CODE_TEXTS.hero.whatsappSource}
+                 />
                </FadeIn>
             </div>
 

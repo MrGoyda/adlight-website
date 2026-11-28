@@ -4,6 +4,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Building, Layers, MapPin, Megaphone,
   Layout, Store, ArrowRight, Armchair, Info
@@ -11,6 +12,7 @@ import {
 import { motion, LayoutGroup } from "framer-motion";
 import { cn } from "@/lib/utils";
 import {
+  DESIGN_CODE_SECTIONS_UI,
   DESIGN_CODE_TABS_DATA,
   DESIGN_CODE_TABS_LIST,
   type DesignCodeTabId,
@@ -40,14 +42,14 @@ export default function DesignCodeTabs() {
           id="tab-section-heading"
           className="text-3xl font-bold text-slate-950 mb-8 text-center tracking-tight"
         >
-          Типы рекламных конструкций
+          {DESIGN_CODE_SECTIONS_UI.tabs.title}
         </h2>
 
         {/* TABLIST — WAI-ARIA Tabs Pattern */}
         <LayoutGroup>
           <div
             role="tablist"
-            aria-label="Категории рекламных конструкций"
+            aria-label={DESIGN_CODE_SECTIONS_UI.tabs.ariaLabel}
             className="flex justify-center gap-2 mb-12 overflow-x-auto hide-scrollbar p-1.5 bg-slate-100 rounded-full max-w-md mx-auto border border-slate-200/60"
           >
             {DESIGN_CODE_TABS_LIST.map((tab) => {
@@ -102,8 +104,17 @@ export default function DesignCodeTabs() {
                     <TabIcon name={item.iconName} />
                   </div>
                   <div>
-                    <h3 className="text-slate-955 font-black mb-1 text-base leading-snug">{item.t}</h3>
+                    <h3 className="text-slate-950 font-black mb-1 text-base leading-snug">{item.t}</h3>
                     <p className="text-slate-700 text-sm leading-relaxed font-semibold">{item.d}</p>
+                    {item.href && (
+                      <Link
+                        href={item.href}
+                        className="inline-flex items-center gap-1 mt-2.5 text-xs font-bold text-orange-600 hover:text-orange-700"
+                      >
+                        <span>Подробнее об услуге</span>
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </Link>
+                    )}
                   </div>
                 </li>
               ))}

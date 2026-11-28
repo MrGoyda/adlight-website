@@ -42,7 +42,7 @@ export default function DesignCodeWays() {
                   <div className="w-14 h-14 bg-orange-50 rounded-2xl flex items-center justify-center mb-6 text-orange-600">
                     {renderIcon(way.iconName, "w-7 h-7")}
                   </div>
-                  <Typography variant="h3" className="mb-4 text-xl tracking-tight text-slate-955 font-bold">
+                  <Typography variant="h3" className="mb-4 text-xl tracking-tight text-slate-950 font-bold">
                     {way.title}
                   </Typography>
                   <Typography variant="body" className="mb-6 min-h-[60px] text-slate-600 font-semibold leading-relaxed">
