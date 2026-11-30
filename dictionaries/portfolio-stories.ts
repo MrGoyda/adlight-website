@@ -1,7 +1,7 @@
-import { ProjectCategory } from "@/lib/projectsData";
+import type { PortfolioTagId, ProjectCategory } from "@/lib/projectsData";
 
 export interface HighlightDefinition {
-  id: ProjectCategory | "fresh";
+  id: ProjectCategory | PortfolioTagId | "fresh";
   label: string;
 }
 

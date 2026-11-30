@@ -2,10 +2,11 @@
 
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { X, Phone, User, ArrowRight, MessageCircle, CheckCircle, ShieldCheck } from "lucide-react";
+import { X, Phone, User, ArrowRight, CheckCircle, ShieldCheck } from "lucide-react";
 
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
+import { WhatsAppIcon } from "@/components/ui/WhatsAppIcon";
 import Input from "@/components/ui/Input";
 import Typography from "@/components/ui/Typography";
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
@@ -282,7 +283,7 @@ export default function ConsultationModal({
                                   onClick={handleDirectWhatsApp}
                                   variant="outline"
                                   className="w-full text-emerald-600 hover:text-emerald-500 hover:bg-emerald-50 border-emerald-200/80 hover:border-emerald-300"
-                                  leftIcon={<MessageCircle className="w-4 h-4" />}
+                                  leftIcon={<WhatsAppIcon className="w-4 h-4" />}
                               >
                                   Написать в WhatsApp
                               </Button>

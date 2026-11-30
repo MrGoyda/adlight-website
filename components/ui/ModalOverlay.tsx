@@ -13,7 +13,7 @@ interface ModalOverlayProps {
 
 /**
  * Единый оверлей (подложка) для бургер-меню, сторис и всех модальных окон.
- * Лёгкое затемнение slate-900/45 без тяжёлого backdrop-blur.
+ * Плотный тёмный оверлей slate-950/85 без тяжёлого backdrop-blur.
  */
 export function ModalOverlay({
   isVisible = true,
@@ -31,7 +31,7 @@ export function ModalOverlay({
         ...style,
       }}
       className={cn(
-        "absolute inset-0 bg-slate-900/45 transition-opacity duration-300 ease-out",
+        "absolute inset-0 bg-slate-950/85 transition-opacity duration-300 ease-out",
         opacity === undefined && (isVisible ? "opacity-100" : "opacity-0"),
         onClick && "cursor-pointer",
         className

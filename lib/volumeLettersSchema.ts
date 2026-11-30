@@ -2,6 +2,7 @@ import { SITE_CONTACTS, SITE_URL } from "@/config/site";
 import {
   VOLUME_LETTERS_CATALOG,
   VOLUME_LETTERS_DICT,
+  VOLUME_LETTERS_STEPS,
   type VolumeLetterTechItem,
 } from "@/dictionaries/services/volume-letters";
 
@@ -23,9 +24,11 @@ export function buildVolumeLettersHubJsonLd() {
         description:
           "Изготовление световых и несветовых 3D букв в Астане по Дизайн-коду (Постановление № 510-2987): лицевое, контражурное, комбинированное свечение, неон и ретро-лампы.",
         inLanguage: "ru-KZ",
+        dateModified: "2026-11-30",
+        mainEntity: { "@id": `${pageUrl}#service` },
         speakable: {
           "@type": "SpeakableSpecification",
-          cssSelector: ["h1", "#psychology", "#comparison", "#rules", "#faq"],
+          cssSelector: ["h1", "#hero-summary", "#psychology", "#materials", "#materials-summary", "#rules", "#faq"],
         },
         breadcrumb: {
           "@type": "BreadcrumbList",
@@ -41,7 +44,7 @@ export function buildVolumeLettersHubJsonLd() {
         "@id": `${pageUrl}#service`,
         name: "Изготовление объемных букв в Астане",
         description:
-          "Профессиональное производство всех видов объемных букв: от несветовых из ПВХ до премиум-акрила Plexiglas и нержавеющей стали с контражурной подсветкой.",
+          "Профессиональное производство всех видов объемных букв из светорассеивающего акрила, плотного ПВХ, алюминиевого профиля и нержавеющей стали с лицевой и контражурной подсветкой.",
         provider: {
           "@type": "LocalBusiness",
           name: SITE_CONTACTS.name,
@@ -86,6 +89,20 @@ export function buildVolumeLettersHubJsonLd() {
             };
           }),
         },
+      },
+      {
+        "@type": "HowTo",
+        "@id": `${pageUrl}#howto`,
+        name: "Как заказать объёмные буквы в Астане по Дизайн-коду",
+        description:
+          "Пошаговый процесс изготовления и согласования световой вывески из объёмных букв в цехе ADLight.",
+        totalTime: "P5D",
+        step: VOLUME_LETTERS_STEPS.map((s, idx) => ({
+          "@type": "HowToStep",
+          position: idx + 1,
+          name: s.title,
+          text: s.desc,
+        })),
       },
       {
         "@type": "FAQPage",

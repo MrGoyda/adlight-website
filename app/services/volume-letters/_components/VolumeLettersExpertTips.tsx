@@ -85,7 +85,7 @@ export default function VolumeLettersExpertTips() {
                   {idx === 2 && <Layers className="w-6 h-6" />}
                 </div>
                 <div>
-                  <h3 className="text-slate-905 text-slate-900 font-bold text-lg mb-2">
+                  <h3 className="text-slate-900 font-bold text-lg mb-2">
                     {VOLUME_LETTERS_DICT.expertTips.facadeLabel}: {item.facade}
                   </h3>
                   <p className="text-slate-500 text-sm leading-relaxed font-normal">

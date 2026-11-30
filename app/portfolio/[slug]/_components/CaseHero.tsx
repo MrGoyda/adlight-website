@@ -3,7 +3,6 @@ import Link from "next/link";
 import {
   Calendar,
   MapPin,
-  Calculator,
   Clock,
   ChevronRight,
   Instagram,
@@ -20,6 +19,7 @@ import {
 import VideoModalWrapper from "@/components/VideoModalWrapper";
 import TrackedWhatsAppButton from "@/components/ui/TrackedWhatsAppButton";
 import InstagramVisitorOffer from "../../_components/InstagramVisitorOffer";
+import { CaseLeadButton } from "./CaseLeadButton";
 
 interface CaseHeroProps {
   project: PublicPortfolioProject;
@@ -126,21 +126,15 @@ export function CaseHero({ project, pageUrl }: CaseHeroProps) {
               {project.description}
             </p>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3.5">
+              <CaseLeadButton projectTitle={project.title} />
+
               <TrackedWhatsAppButton
                 label={PORTFOLIO_DICT.caseDetails.heroWhatsappCta}
                 message={`Здравствуйте! Смотрю кейс «${project.title}» (${pageUrl}), хочу узнать стоимость похожего проекта.`}
                 source={`Кейс Hero: ${project.title}`}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow-md shadow-emerald-950/10 transition-colors cursor-pointer"
+                className="w-full sm:w-auto h-14 px-7 text-sm sm:text-base shadow-[#25D366]/20"
               />
-
-              <Link
-                href={SITE_LINKS.calculator}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-sm font-extrabold shadow-xs transition-colors"
-              >
-                <Calculator aria-hidden="true" className="w-4 h-4 text-orange-600" />
-                <span>{PORTFOLIO_DICT.caseDetails.heroCalculatorCta}</span>
-              </Link>
 
               {project.videoUrl && <VideoModalWrapper videoUrl={project.videoUrl} />}
 
