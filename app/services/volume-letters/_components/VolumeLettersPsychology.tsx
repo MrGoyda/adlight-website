@@ -25,9 +25,9 @@ export default function VolumeLettersPsychology() {
                   <Eye className="w-6 h-6" />
                 </div>
                 <div>
-                  <h4 className="text-slate-800 font-bold mb-1">
+                  <h3 className="text-slate-800 font-bold mb-1">
                     {VOLUME_LETTERS_ADVANTAGES.eyeMagnet.title}
-                  </h4>
+                  </h3>
                   <p className="text-slate-500 text-sm leading-relaxed">
                     {VOLUME_LETTERS_ADVANTAGES.eyeMagnet.desc}
                   </p>

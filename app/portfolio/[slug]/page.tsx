@@ -31,6 +31,35 @@ type Props = {
 
 export const revalidate = 300;
 
+/** Приводит дату к валидному ISO 8601 с часовым поясом Астаны (+05:00) для Google VideoObject */
+function toIsoDateTimeWithTz(raw?: string | null): string {
+  if (!raw) return "2026-01-01T12:00:00+05:00";
+  const trimmed = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$/.test(trimmed)) {
+    return trimmed;
+  }
+  const isoDateMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoDateMatch) {
+    return `${isoDateMatch[1]}-${isoDateMatch[2]}-${isoDateMatch[3]}T12:00:00+05:00`;
+  }
+  const ruDateMatch = trimmed.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+  if (ruDateMatch) {
+    return `${ruDateMatch[3]}-${ruDateMatch[2]}-${ruDateMatch[1]}T12:00:00+05:00`;
+  }
+  const parsed = new Date(trimmed);
+  if (!Number.isNaN(parsed.getTime())) {
+    const y = parsed.getUTCFullYear();
+    const m = String(parsed.getUTCMonth() + 1).padStart(2, "0");
+    const d = String(parsed.getUTCDate()).padStart(2, "0");
+    return `${y}-${m}-${d}T12:00:00+05:00`;
+  }
+  return "2026-01-01T12:00:00+05:00";
+}
+
+function toIsoDateOnly(raw?: string | null): string {
+  return toIsoDateTimeWithTz(raw).slice(0, 10);
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const project = await getPublishedPortfolioBySlug(slug);
@@ -137,8 +166,10 @@ export default async function ProjectPage({ params }: Props) {
   );
   const priceNumber = project.priceExact || project.priceFrom;
 
-  const jsonLd: Record<string, unknown> = {
-    "@context": "https://schema.org",
+  const publishedIsoDate = toIsoDateOnly(project.date);
+  const videoUploadDate = toIsoDateTimeWithTz(project.date);
+
+  const creativeWorkNode: Record<string, unknown> = {
     "@type": "CreativeWork",
     "@id": `${pageUrl}/#creativework`,
     mainEntityOfPage: {
@@ -149,8 +180,8 @@ export default async function ProjectPage({ params }: Props) {
     name: project.title,
     description: project.description,
     image: absGalleryUrls.length > 1 ? absGalleryUrls : absImageUrl,
-    dateCreated: project.date,
-    datePublished: project.date,
+    dateCreated: publishedIsoDate,
+    datePublished: publishedIsoDate,
     inLanguage: "ru-RU",
     genre: categoryLabels[0],
     keywords: categoryLabels.join(", "),
@@ -204,30 +235,39 @@ export default async function ProjectPage({ params }: Props) {
             description: project.description,
             thumbnailUrl: absImageUrl,
             contentUrl: project.videoUrl,
-            uploadDate: project.date,
+            uploadDate: videoUploadDate,
           },
         }
       : {}),
-    ...(project.reviews && project.reviews.length > 0
-      ? {
-          review: project.reviews.map((r) => ({
-            "@type": "Review",
-            author: {
-              "@type": "Person",
-              name: r.authorName,
-            },
-            reviewRating: {
-              "@type": "Rating",
-              ratingValue: r.rating,
-              bestRating: 5,
-              worstRating: 1,
-            },
-            reviewBody: r.text,
-            datePublished: r.publishedAt,
-            ...(r.sourceUrl ? { url: r.sourceUrl } : {}),
-          })),
-        }
-      : {}),
+  };
+
+  // Review выносим из CreativeWork в отдельный узел с itemReviewed -> LocalBusiness
+  // (Google Review Snippets не поддерживает CreativeWork в качестве <parent_node>)
+  const reviewNodes = (project.reviews ?? []).map((r) => ({
+    "@type": "Review",
+    itemReviewed: {
+      "@type": "LocalBusiness",
+      "@id": `${SITE_URL}/#localbusiness`,
+      name: SITE_CONTACTS.name,
+    },
+    author: {
+      "@type": "Person",
+      name: r.authorName,
+    },
+    reviewRating: {
+      "@type": "Rating",
+      ratingValue: r.rating,
+      bestRating: 5,
+      worstRating: 1,
+    },
+    reviewBody: r.text,
+    datePublished: toIsoDateOnly(r.publishedAt),
+    ...(r.sourceUrl ? { url: r.sourceUrl } : {}),
+  }));
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [creativeWorkNode, ...reviewNodes],
   };
 
   return (

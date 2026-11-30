@@ -68,9 +68,9 @@ export default function VolumeLettersComparison() {
               className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm w-[82vw] max-w-[320px] snap-center flex flex-col shrink-0 justify-between"
             >
               <div>
-                <h4 className="text-slate-900 font-bold text-lg mb-4 border-b border-slate-100 pb-2">
+                <h3 className="text-slate-900 font-bold text-lg mb-4 border-b border-slate-100 pb-2">
                   {row.name}
-                </h4>
+                </h3>
                 <div className="flex flex-col gap-3 mb-4">
                   {/* Premium column stack */}
                   <div className="flex flex-col gap-1">

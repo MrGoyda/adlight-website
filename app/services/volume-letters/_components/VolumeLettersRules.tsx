@@ -1,6 +1,7 @@
 // app/services/volume-letters/_components/VolumeLettersRules.tsx
 
-import { CheckCircle2, XCircle, FileText } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, CheckCircle2, XCircle, FileText } from "lucide-react";
 import { VOLUME_LETTERS_EXPERT, VOLUME_LETTERS_DICT } from "@/dictionaries/services/volume-letters";
 
 export default function VolumeLettersRules() {
@@ -69,6 +70,16 @@ export default function VolumeLettersRules() {
               ))}
             </div>
           </div>
+        </div>
+
+        <div className="mt-10 text-center">
+          <Link
+            href="/design-code"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-sm font-bold text-slate-900 hover:text-orange-600 transition-colors shadow-sm"
+          >
+            <span>Изучить полную памятку по Дизайн-коду Астаны 2026–2027</span>
+            <ArrowRight className="w-4 h-4 text-orange-500" aria-hidden="true" />
+          </Link>
         </div>
       </div>
     </section>

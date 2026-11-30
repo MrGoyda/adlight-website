@@ -36,9 +36,6 @@ export default function FaceLitFAQ({ data }: FaceLitFAQProps) {
           {data.faqs.map((item, index) => (
             <details 
               key={index} 
-              itemScope
-              itemProp="mainEntity"
-              itemType="https://schema.org/Question"
               className="group bg-white border border-slate-200 rounded-2xl overflow-hidden transition-all duration-300 open:border-orange-500/30 open:shadow-[0_15px_30px_rgba(0,0,0,0.02)]"
             >
               <summary className="flex items-center justify-between p-6 cursor-pointer list-none hover:bg-slate-50 transition">
@@ -47,7 +44,6 @@ export default function FaceLitFAQ({ data }: FaceLitFAQProps) {
                     <IconHelper name={item.iconName} className="w-5 h-5 text-orange-600"/>
                   </div>
                   <span 
-                    itemProp="name" 
                     className="font-extrabold text-slate-900 text-base md:text-lg group-open:text-orange-600 transition"
                   >
                     {item.question}
@@ -58,12 +54,9 @@ export default function FaceLitFAQ({ data }: FaceLitFAQProps) {
                 </div>
               </summary>
               <div 
-                itemProp="acceptedAnswer"
-                itemScope
-                itemType="https://schema.org/Answer"
                 className="px-6 pb-6 pl-[4.5rem] text-slate-600 text-sm md:text-base leading-relaxed border-t border-slate-100 pt-4 animate-in fade-in duration-200"
               >
-                <div itemProp="text">
+                <div>
                   {item.answer}
                 </div>
               </div>
