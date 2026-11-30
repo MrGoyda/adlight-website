@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { Award, Eye, ShieldCheck, Zap } from "lucide-react";
+import { getCdnUrl } from "@/lib/serverUtils";
 import { VOLUME_LETTERS_ADVANTAGES, VOLUME_LETTERS_DICT } from "@/dictionaries/services/volume-letters";
 
 const IconMap = {
@@ -92,7 +93,7 @@ export default function VolumeLettersPsychology() {
 
               <figure className="relative aspect-[16/10] w-full rounded-2xl overflow-hidden border border-slate-200/80 bg-slate-900">
                 <Image
-                  src={data.showcaseImage.src}
+                  src={getCdnUrl(data.showcaseImage.src)}
                   alt={data.showcaseImage.alt}
                   fill
                   loading="lazy"
