@@ -4,10 +4,74 @@ import { getFeatureFlags } from '@/lib/featureFlags';
 import { prisma } from '@/lib/prisma';
 import { normalizePhone } from '@/lib/phoneUtils';
 
-// Простой in-memory кэш для лимитирования запросов по IP (Rate Limiting)
+// Простой in-memory кэш для лимитирования запросов по IP (первый рубеж на warm-инстансе)
 const rateLimitMap = new Map<string, number[]>();
 const LIMIT_WINDOW_MS = 5 * 60 * 1000; // Окно: 5 минут
-const LIMIT_MAX_REQUESTS = 5;         // Лимит: максимум 5 отправлений за 5 минут
+const LIMIT_MAX_REQUESTS = 3;         // Лимит: максимум 3 отправления за 5 минут
+const PHONE_DEDUP_WINDOW_MS = 10 * 60 * 1000; // Дедупликация по номеру: 10 минут
+const GLOBAL_BURST_WINDOW_MS = 5 * 60 * 1000; // Глобальный антифлуд: 5 минут
+const GLOBAL_BURST_MAX_LEADS = 15;            // Макс. 15 лидов со всего сайта за 5 минут
+
+const ALLOWED_ORIGINS = new Set([
+  'adlight.kz',
+  'www.adlight.kz',
+  'crm.adlight.kz',
+]);
+
+function isAllowedRequestOrigin(req: Request): boolean {
+  if (process.env.NODE_ENV !== 'production') {
+    return true;
+  }
+
+  const originHeader = req.headers.get('origin') || req.headers.get('referer');
+  if (!originHeader) {
+    return false;
+  }
+
+  try {
+    const hostname = new URL(originHeader).hostname.toLowerCase();
+    if (ALLOWED_ORIGINS.has(hostname)) {
+      return true;
+    }
+    if (
+      process.env.VERCEL_URL &&
+      hostname === process.env.VERCEL_URL.toLowerCase()
+    ) {
+      return true;
+    }
+    if (hostname.endsWith('.vercel.app') && hostname.startsWith('adlight-website')) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function isFakePhoneNumber(phone: string): boolean {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 10 || digits.length > 15) {
+    return true;
+  }
+  const sub7 = digits.slice(-7);
+  // Все 7 последних цифр одинаковые (0000000, 1111111 и т.д.)
+  if (/^(\d)\1{6}$/.test(sub7)) {
+    return true;
+  }
+  // Очевидные тестовые последовательности
+  const fakeSequences = ['0123456', '1234567', '2345678', '3456789', '9876543', '7654321'];
+  if (fakeSequences.includes(sub7)) {
+    return true;
+  }
+  return false;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
 
 // Схема валидации Zod
 const LeadSchema = z.object({
@@ -89,6 +153,15 @@ const parseLeadSource = (source: string): ParsedSource => {
 
 export async function POST(req: Request) {
   try {
+    // 0. Проверка Origin / Referer (блокирует прямые запросы скриптами/curl в обход сайта)
+    if (!isAllowedRequestOrigin(req)) {
+      console.warn('[Telegram] Blocked request with invalid/missing Origin or Referer');
+      return NextResponse.json(
+        { error: 'Недопустимый источник запроса' },
+        { status: 403 }
+      );
+    }
+
     // 1. IP Rate Limiting (лимитирование запросов для защиты от спама)
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 
                req.headers.get('x-real-ip') || 
@@ -156,9 +229,55 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, spamBlocked: true });
     }
 
+    const cleanPhone = normalizePhone(phone) || phone;
+
+    // 3.1. Проверка на фейковые/тестовые номера (0000000, 1234567 и т.д.)
+    if (isFakePhoneNumber(cleanPhone)) {
+      console.warn(`[Telegram] Blocked fake phone number from IP ${ip}: ${cleanPhone}`);
+      return NextResponse.json(
+        { error: 'Пожалуйста, введите корректный номер телефона' },
+        { status: 400 }
+      );
+    }
+
+    // 3.2. DB-дедупликация и глобальный антифлуд (работает между всеми инстансами Vercel)
+    try {
+      const [recentSamePhone, recentTotalLeads] = await Promise.all([
+        prisma.lead.findFirst({
+          where: {
+            phone: cleanPhone,
+            createdAt: { gte: new Date(now - PHONE_DEDUP_WINDOW_MS) },
+          },
+          select: { id: true },
+        }),
+        prisma.lead.count({
+          where: {
+            createdAt: { gte: new Date(now - GLOBAL_BURST_WINDOW_MS) },
+          },
+        }),
+      ]);
+
+      if (recentSamePhone) {
+        console.warn(`[Telegram] Duplicate phone throttled: ${cleanPhone} (IP: ${ip})`);
+        return NextResponse.json(
+          { error: 'Заявка с этим номером уже отправлена. Менеджер скоро свяжется с вами.' },
+          { status: 429 }
+        );
+      }
+
+      if (recentTotalLeads >= GLOBAL_BURST_MAX_LEADS) {
+        console.error(`[Telegram] Global lead burst limit reached (${recentTotalLeads} leads in 5m)`);
+        return NextResponse.json(
+          { error: 'Слишком много заявок за последнее время. Пожалуйста, позвоните нам напрямую.' },
+          { status: 429 }
+        );
+      }
+    } catch (guardErr) {
+      console.error('[Telegram] DB anti-spam guard error:', guardErr);
+    }
+
     // Сохранение лида в базу данных Supabase с UTM-метками и Client IDs
     let leadId = '';
-    const cleanPhone = normalizePhone(phone) || phone;
     
     try {
       // 1. Поиск или создание клиента
@@ -236,14 +355,20 @@ export async function POST(req: Request) {
     // Парсим технический источник в человекочитаемый вид
     const parsed = parseLeadSource(rawSource);
 
-    // Строим красивое HTML-сообщение
+    // Строим красивое HTML-сообщение (с экранированием пользовательских полей)
+    const safeName = escapeHtml(name);
+    const safeFormType = escapeHtml(parsed.formType);
+    const safeContext = escapeHtml(parsed.context);
+    const safePhoneLink = phone.replace(/[^0-9+]/g, '');
+    const safePhoneDisplay = escapeHtml(phone);
+
     let messageContent = `
 ${parsed.title}
 ──────────────────
-👤 <b>Имя:</b> ${name}
-📱 <b>Телефон:</b> <a href="tel:${phone.replace(/[^0-9+]/g, '')}">${phone}</a>
-🏷️ <b>Форма:</b> ${parsed.formType}
-🎯 <b>Контекст:</b> ${parsed.context}
+👤 <b>Имя:</b> ${safeName}
+📱 <b>Телефон:</b> <a href="tel:${safePhoneLink}">${safePhoneDisplay}</a>
+🏷️ <b>Форма:</b> ${safeFormType}
+🎯 <b>Контекст:</b> ${safeContext}
 `;
 
     // Если есть ответы на квиз, добавляем их аккуратным списком
@@ -252,12 +377,12 @@ ${parsed.title}
 📋 <b>ОТВЕТЫ НА ВОПРОСЫ:</b>
 `;
       parsed.quizQuestions.forEach((q) => {
-        messageContent += `▪️ <b>${q.q}:</b> ${q.a}\n`;
+        messageContent += `▪️ <b>${escapeHtml(q.q)}:</b> ${escapeHtml(q.a)}\n`;
       });
     }
 
     if (customMessage) {
-      messageContent += `📝 <b>Сообщение:</b> ${customMessage}\n`;
+      messageContent += `📝 <b>Сообщение:</b> ${escapeHtml(customMessage)}\n`;
     }
 
     messageContent += `──────────────────
