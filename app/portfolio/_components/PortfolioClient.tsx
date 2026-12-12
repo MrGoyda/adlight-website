@@ -86,6 +86,9 @@ export default function PortfolioClient({
     initialCategory
   );
   const [totalCount, setTotalCount] = useState<number>(totalProjectsCount);
+  const [hasMore, setHasMore] = useState<boolean>(
+    initialProjects.length < totalProjectsCount
+  );
   const [isSwitchingTab, setIsSwitchingTab] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [fetchError, setFetchError] = useState(false);
@@ -94,7 +97,16 @@ export default function PortfolioClient({
   const [showLeftArrow, setShowLeftArrow] = useState(false);
   const [showRightArrow, setShowRightArrow] = useState(true);
 
-  const hasMore = projects.length < totalCount;
+  const isLoadingMoreRef = useRef(false);
+  const isSwitchingTabRef = useRef(false);
+  const activeCategoryRef = useRef(activeCategory);
+  const projectsLengthRef = useRef(projects.length);
+  const hasMoreRef = useRef(hasMore);
+
+  activeCategoryRef.current = activeCategory;
+  projectsLengthRef.current = projects.length;
+  hasMoreRef.current = hasMore;
+  isSwitchingTabRef.current = isSwitchingTab;
 
   useEffect(() => {
     const el = scrollContainerRef.current;
@@ -147,7 +159,7 @@ export default function PortfolioClient({
       catId: ProjectCategory | "all",
       offset: number,
       signal: AbortSignal
-    ): Promise<{ items: PortfolioCardItem[]; totalCount: number }> => {
+    ): Promise<{ items: PortfolioCardItem[]; totalCount: number; hasMore?: boolean }> => {
       const params = new URLSearchParams({
         category: catId,
         offset: String(offset),
@@ -189,6 +201,10 @@ export default function PortfolioClient({
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
+    isLoadingMoreRef.current = false;
+    isSwitchingTabRef.current = true;
+    activeCategoryRef.current = catId;
+
     setActiveCategory(catId);
     setIsSwitchingTab(true);
     setIsLoadingMore(false);
@@ -205,62 +221,74 @@ export default function PortfolioClient({
       if (controller.signal.aborted) return;
       setProjects(data.items);
       setTotalCount(data.totalCount);
+      setHasMore(data.items.length > 0 && data.items.length < data.totalCount);
       setGridAnimKey((prev) => prev + 1);
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
         setProjects([]);
+        setHasMore(false);
         setFetchError(true);
       }
     } finally {
-      if (!controller.signal.aborted) {
+      if (abortControllerRef.current === controller) {
+        isSwitchingTabRef.current = false;
         setIsSwitchingTab(false);
       }
     }
   };
 
   const handleLoadMore = useCallback(async () => {
-    if (isLoadingMore || isSwitchingTab || !hasMore) return;
+    if (
+      isLoadingMoreRef.current ||
+      isSwitchingTabRef.current ||
+      !hasMoreRef.current
+    ) {
+      return;
+    }
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    isLoadingMoreRef.current = true;
     setIsLoadingMore(true);
     setFetchError(false);
 
     try {
       const data = await fetchPortfolioChunk(
-        activeCategory,
-        projects.length,
+        activeCategoryRef.current,
+        projectsLengthRef.current,
         controller.signal
       );
       if (controller.signal.aborted) return;
+
       setProjects((prev) => {
         const existingIds = new Set(prev.map((p) => p.id));
         const uniqueNext = data.items.filter((item) => !existingIds.has(item.id));
         return [...prev, ...uniqueNext];
       });
+
       setTotalCount(data.totalCount);
+      const nextHasMore =
+        data.items.length > 0 &&
+        (typeof data.hasMore === "boolean"
+          ? data.hasMore
+          : projectsLengthRef.current + data.items.length < data.totalCount);
+      setHasMore(nextHasMore);
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
         setFetchError(true);
       }
     } finally {
-      if (!controller.signal.aborted) {
+      if (abortControllerRef.current === controller) {
+        isLoadingMoreRef.current = false;
         setIsLoadingMore(false);
       }
     }
-  }, [
-    activeCategory,
-    fetchPortfolioChunk,
-    hasMore,
-    isLoadingMore,
-    isSwitchingTab,
-    projects.length,
-  ]);
+  }, [fetchPortfolioChunk]);
 
   // Автоматическая дозагрузка при скролле (IntersectionObserver)
   useEffect(() => {
     const sentinel = sentinelRef.current;
-    if (!sentinel || !hasMore || isSwitchingTab) return;
+    if (!sentinel || !hasMore || isSwitchingTab || fetchError) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -273,10 +301,16 @@ export default function PortfolioClient({
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [handleLoadMore, hasMore, isSwitchingTab]);
+  }, [handleLoadMore, hasMore, isSwitchingTab, fetchError]);
 
   useEffect(() => {
-    return () => abortControllerRef.current?.abort();
+    return () => {
+      abortControllerRef.current?.abort();
+      isLoadingMoreRef.current = false;
+      isSwitchingTabRef.current = false;
+      setIsLoadingMore(false);
+      setIsSwitchingTab(false);
+    };
   }, []);
 
   return (
