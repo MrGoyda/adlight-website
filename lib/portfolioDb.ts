@@ -209,14 +209,16 @@ export async function getHomepagePortfolioData(
         orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }, { date: "desc" }],
         take: limit,
       }),
-      prisma.portfolioItem.findMany({
-        where: {
-          status: PortfolioStatus.PUBLISHED,
-          instagramUrl: { not: null },
-        },
-        orderBy: [{ sortOrder: "asc" }, { date: "desc" }],
-        take: reelsLimit,
-      }),
+      reelsLimit > 0
+        ? prisma.portfolioItem.findMany({
+            where: {
+              status: PortfolioStatus.PUBLISHED,
+              instagramUrl: { not: null },
+            },
+            orderBy: [{ sortOrder: "asc" }, { date: "desc" }],
+            take: reelsLimit,
+          })
+        : Promise.resolve([]),
       prisma.portfolioItem.count({
         where: { status: PortfolioStatus.PUBLISHED },
       }),
@@ -237,7 +239,7 @@ export async function getHomepagePortfolioData(
       totalCount,
     };
   } catch (error) {
-    console.error("[getHomepagePortfolioData] Fallback to static:", error);
+    console.warn("[getHomepagePortfolioData] Fallback to static:", error);
     const fallback = mapStaticFallback();
     return {
       projects: fallback.slice(0, limit),

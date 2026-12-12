@@ -12,7 +12,7 @@ export default function MobileMenuNavLinks({ onLinkClick }: MobileMenuNavLinksPr
   const mainLinks = COMMON_NAV_LINKS.filter((link) => link.href !== "/calculator");
 
   return (
-    <div className="space-y-2.5">
+    <nav aria-label="Основные разделы" className="space-y-2.5">
       <p className="pl-1 text-[10px] font-black uppercase tracking-widest text-slate-500">
         {COMMON_HEADER_DICT.mobileMenu.pagesTitle}
       </p>
@@ -28,6 +28,6 @@ export default function MobileMenuNavLinks({ onLinkClick }: MobileMenuNavLinksPr
           </Link>
         ))}
       </div>
-    </div>
+    </nav>
   );
 }

@@ -23,16 +23,20 @@ export default function MobileMenuLetters({ onLinkClick }: MobileMenuLettersProp
       <button
         type="button"
         onClick={toggleLetters}
+        aria-expanded={isLettersOpen}
+        aria-controls="mobile-letters-panel"
         className="w-full flex items-center justify-between p-3.5 hover:bg-slate-100/60 transition duration-200 text-left cursor-pointer"
       >
         <span className="font-extrabold text-sm text-slate-800">Технологии объемных букв</span>
         <ChevronDown
+          aria-hidden="true"
           className={`w-4 h-4 text-slate-400 transition-transform duration-300 ${
             isLettersOpen ? "rotate-180 text-orange-600" : ""
           }`}
         />
       </button>
       <div
+        id="mobile-letters-panel"
         className={`transition-all duration-300 ease-in-out overflow-hidden ${
           isLettersOpen
             ? "max-h-[600px] opacity-100 border-t border-slate-200"

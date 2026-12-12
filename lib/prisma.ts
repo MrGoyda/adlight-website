@@ -22,9 +22,10 @@ if (typeof window === "undefined") {
       globalForPrisma.pool ??
       new Pool({
         connectionString: process.env.DATABASE_URL,
-        max: process.env.NODE_ENV === "production" ? 10 : 3,
-        idleTimeoutMillis: 15000,
-        connectionTimeoutMillis: 5000,
+        max: process.env.NODE_ENV === "production" ? 10 : 5,
+        idleTimeoutMillis: 20000,
+        connectionTimeoutMillis: 15000,
+        keepAlive: true,
       });
 
     globalForPrisma.pool = pool;

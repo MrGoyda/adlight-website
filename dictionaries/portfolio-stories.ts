@@ -14,6 +14,7 @@ export const HIGHLIGHT_COLLECTIONS: HighlightDefinition[] = [
   { id: "roof", label: "Крышные" },
   { id: "panel", label: "Кронштейны" },
   { id: "interior", label: "Интерьер" },
+  { id: "window-branding", label: "Витрины" },
   { id: "stands", label: "Стенды" },
 ];
 

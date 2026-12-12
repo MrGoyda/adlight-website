@@ -19,13 +19,14 @@ export default function MobileMenuCatalog({ onLinkClick }: MobileMenuCatalogProp
   };
 
   return (
-    <div className="space-y-2.5">
-      <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">
+    <nav aria-label="Каталог конструкций" className="space-y-2.5">
+      <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest pl-1">
         Каталог конструкций
-      </h4>
+      </p>
       <div className="space-y-2">
         {CATALOG_SERVICES.map((group) => {
           const isActive = activeCategory === group.id;
+          const panelId = `mobile-catalog-${group.id}`;
           return (
             <div
               key={group.id}
@@ -34,16 +35,20 @@ export default function MobileMenuCatalog({ onLinkClick }: MobileMenuCatalogProp
               <button
                 type="button"
                 onClick={() => toggleCategory(group.id)}
+                aria-expanded={isActive}
+                aria-controls={panelId}
                 className="w-full flex items-center justify-between p-3.5 hover:bg-slate-100/60 transition duration-200 text-left cursor-pointer"
               >
                 <span className="font-extrabold text-sm text-slate-800">{group.category}</span>
                 <ChevronDown
+                  aria-hidden="true"
                   className={`w-4 h-4 text-slate-400 transition-transform duration-300 ${
                     isActive ? "rotate-180 text-orange-600" : ""
                   }`}
                 />
               </button>
               <div
+                id={panelId}
                 className={`transition-all duration-300 ease-in-out overflow-hidden ${
                   isActive
                     ? "max-h-[500px] opacity-100 border-t border-slate-200"
@@ -51,15 +56,15 @@ export default function MobileMenuCatalog({ onLinkClick }: MobileMenuCatalogProp
                 }`}
               >
                 <div className="p-2.5 bg-white grid gap-1">
-                  {group.items.map((item, idx) => (
+                  {group.items.map((item) => (
                     <Link
-                      key={idx}
+                      key={item.link}
                       href={item.link}
                       className="flex items-center justify-between p-2.5 rounded-lg text-xs font-bold text-slate-600 hover:text-orange-600 hover:bg-slate-50 transition duration-200"
                       onClick={onLinkClick}
                     >
                       <span>{item.title}</span>
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                      <ChevronRight aria-hidden="true" className="w-3.5 h-3.5 text-slate-400" />
                     </Link>
                   ))}
                 </div>
@@ -68,6 +73,6 @@ export default function MobileMenuCatalog({ onLinkClick }: MobileMenuCatalogProp
           );
         })}
       </div>
-    </div>
+    </nav>
   );
 }

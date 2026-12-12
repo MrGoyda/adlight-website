@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useCallback } from "react";
-import { createPortal } from "react-dom";
 import { triggerHaptic } from "@/lib/haptics";
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useSwipeToClose } from "./mobile-menu/useSwipeToClose";
@@ -46,9 +45,7 @@ export default function MobileMenu({
     onClose();
   }, [onClose]);
 
-  if (typeof document === "undefined") return null;
-
-  return createPortal(
+  return (
     <div
       className={`fixed inset-0 z-[9990] pointer-events-none transition-[visibility] duration-300 ${
         isOpen ? "visible" : "invisible"
@@ -112,7 +109,6 @@ export default function MobileMenu({
 
         <MobileMenuFooter onClose={onClose} onLinkClick={handleLinkClick} />
       </div>
-    </div>,
-    document.body
+    </div>
   );
 }
