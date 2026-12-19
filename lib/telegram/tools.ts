@@ -30,9 +30,24 @@ export interface GeminiToolDefinition {
 export const CRM_TOOLS: GeminiToolDefinition[] = [
   {
     type: "function",
+    name: "get_leads_stats",
+    description:
+      "Получить ТОЧНОЕ количество лидов/заявок в CRM по всем статусам (NEW, IN_PROGRESS, ESTIMATE, PROCESSED, COMPLETED, CANCELLED, UNPROCESSED) и в корзине (удалённых). Обязательно используй этот инструмент при любых вопросах 'сколько всего лидов', 'сколько в архиве/отмене/необработанных'.",
+    parameters: {
+      type: "object",
+      properties: {
+        periodDays: {
+          type: "integer",
+          description: "Необязательный фильтр за последние N дней (если не указан — за всё время)",
+        },
+      },
+    },
+  },
+  {
+    type: "function",
     name: "search_leads",
     description:
-      "Поиск заказов/заявок в CRM по имени клиента, названию компании, номеру телефона, адресу, размерам или описанию.",
+      "Поиск заказов/заявок в CRM по имени клиента, названию компании, номеру телефона, адресу, размерам или описанию. Возвращает список и общее число совпадений (totalMatching).",
     parameters: {
       type: "object",
       properties: {
@@ -53,9 +68,13 @@ export const CRM_TOOLS: GeminiToolDefinition[] = [
           ],
           description: "Необязательный фильтр по статусу заказа",
         },
+        includeDeleted: {
+          type: "boolean",
+          description: "Включать ли удалённые (из корзины)",
+        },
         limit: {
           type: "integer",
-          description: "Максимум результатов (по умолчанию 5, не более 10)",
+          description: "Максимум записей в списке (по умолчанию 10, не более 25)",
         },
       },
       required: ["query"],
@@ -460,48 +479,106 @@ export async function executeCrmTool(
 ): Promise<Record<string, unknown>> {
   try {
     switch (name) {
+      case "get_leads_stats": {
+        const periodDays =
+          typeof args.periodDays === "number" && args.periodDays > 0
+            ? args.periodDays
+            : undefined;
+        const createdAfter = periodDays
+          ? new Date(Date.now() - periodDays * 24 * 60 * 60 * 1000)
+          : undefined;
+
+        const [grouped, trashCount] = await Promise.all([
+          prisma.lead.groupBy({
+            by: ["status"],
+            where: {
+              deletedAt: null,
+              ...(createdAfter ? { createdAt: { gte: createdAfter } } : {}),
+            },
+            _count: { _all: true },
+          }),
+          prisma.lead.count({
+            where: {
+              deletedAt: { not: null },
+              ...(createdAfter ? { createdAt: { gte: createdAfter } } : {}),
+            },
+          }),
+        ]);
+
+        const byStatus: Record<string, number> = {
+          NEW: 0,
+          IN_PROGRESS: 0,
+          ESTIMATE: 0,
+          PROCESSED: 0,
+          COMPLETED: 0,
+          CANCELLED: 0,
+          UNPROCESSED: 0,
+        };
+        let totalActiveNotDeleted = 0;
+
+        for (const row of grouped) {
+          byStatus[row.status] = row._count._all;
+          totalActiveNotDeleted += row._count._all;
+        }
+
+        return {
+          periodDays: periodDays ?? "all_time",
+          totalWithoutTrash: totalActiveNotDeleted,
+          inTrash: trashCount,
+          totalIncludingTrash: totalActiveNotDeleted + trashCount,
+          byStatus,
+        };
+      }
+
       case "search_leads": {
         const query = String(args.query || "").trim();
         const status = typeof args.status === "string" ? (args.status as LeadStatus) : undefined;
-        const limit = Math.min(Math.max(Number(args.limit) || 5, 1), 10);
+        const includeDeleted = Boolean(args.includeDeleted);
+        const limit = Math.min(Math.max(Number(args.limit) || 10, 1), 25);
         const cleanDigits = query.replace(/[^0-9]/g, "");
 
-        const leads = await prisma.lead.findMany({
-          where: {
-            deletedAt: null,
-            ...(status ? { status } : {}),
-            ...(query
-              ? {
-                  OR: [
-                    { name: { contains: query, mode: "insensitive" } },
-                    { address: { contains: query, mode: "insensitive" } },
-                    { calcDetails: { contains: query, mode: "insensitive" } },
-                    { comment: { contains: query, mode: "insensitive" } },
-                    ...(cleanDigits.length >= 4 ? [{ phone: { contains: cleanDigits } }] : []),
-                  ],
-                }
-              : {}),
-          },
-          take: limit,
-          orderBy: { updatedAt: "desc" },
-          select: {
-            id: true,
-            name: true,
-            phone: true,
-            status: true,
-            address: true,
-            twoGisUrl: true,
-            offeredPrice: true,
-            revenue: true,
-            deadline: true,
-            appointmentDate: true,
-            calcDetails: true,
-            _count: { select: { files: true, tasks: true } },
-          },
-        });
+        const where = {
+          ...(includeDeleted ? {} : { deletedAt: null }),
+          ...(status ? { status } : {}),
+          ...(query
+            ? {
+                OR: [
+                  { name: { contains: query, mode: "insensitive" as const } },
+                  { address: { contains: query, mode: "insensitive" as const } },
+                  { calcDetails: { contains: query, mode: "insensitive" as const } },
+                  { comment: { contains: query, mode: "insensitive" as const } },
+                  ...(cleanDigits.length >= 4 ? [{ phone: { contains: cleanDigits } }] : []),
+                ],
+              }
+            : {}),
+        };
+
+        const [totalMatching, leads] = await Promise.all([
+          prisma.lead.count({ where }),
+          prisma.lead.findMany({
+            where,
+            take: limit,
+            orderBy: { updatedAt: "desc" },
+            select: {
+              id: true,
+              name: true,
+              phone: true,
+              status: true,
+              address: true,
+              twoGisUrl: true,
+              offeredPrice: true,
+              revenue: true,
+              deadline: true,
+              appointmentDate: true,
+              calcDetails: true,
+              _count: { select: { files: true, tasks: true } },
+            },
+          }),
+        ]);
 
         return {
-          count: leads.length,
+          totalMatching,
+          shownCount: leads.length,
           leads: leads.map((l) => ({
             ...l,
             crmUrl: `https://crm.adlight.kz/leads/${l.id}`,
