@@ -9,6 +9,7 @@ import {
   TaskStatus,
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { calculateSignEstimate, type SignLetterType } from "@/lib/estimates/calculateSignEstimate";
 import { sendTelegramMediaGroup } from "./api";
 import { getRecentPhotos, isFinanceAuthorizedUser } from "./context";
 
@@ -374,6 +375,69 @@ export const CRM_TOOLS: GeminiToolDefinition[] = [
         },
       },
       required: ["leadId"],
+    },
+  },
+  {
+    type: "function",
+    name: "calculate_sign_estimate",
+    description:
+      "Выполнить точный просчёт вывески по скрипту сайта (цены из SupplierPrice + логистика Газель 8000/ч + автовышка 40000 за 2ч + 15000/ч). Выдаёт себестоимость материалов, цену ×2.5, цену ×3.0, рыночный расчёт по высоте буквы и среднюю цену. Если передан leadId — сразу сохраняет смету в карточку лида.",
+    parameters: {
+      type: "object",
+      properties: {
+        signType: {
+          type: "string",
+          enum: ["volume_letters", "lightbox"],
+          description: "Тип конструкции",
+        },
+        letterType: {
+          type: "string",
+          enum: ["face-lit", "full-lit", "back-lit", "combo-lit", "non-lit", "stainless-steel"],
+          description: "Вид букв (по умолчанию face-lit)",
+        },
+        lettersCount: { type: "integer", description: "Количество букв" },
+        letterHeightCm: { type: "number", description: "Высота буквы в см" },
+        signWidthCm: { type: "number", description: "Общая ширина вывески в см" },
+        signHeightCm: { type: "number", description: "Высота вывески в см" },
+        depthCm: { type: "number", description: "Высота/глубина борта в см (по умолчанию 6)" },
+        faceMaterial: { type: "string", description: "Материал лица (например: Акрил 3мм)" },
+        bodyMaterial: { type: "string", description: "Материал борта (например: ПВХ 3мм)" },
+        backMaterial: { type: "string", description: "Материал задника (например: ПВХ 8мм)" },
+        bodyColor: { type: "string", description: "Цвет борта / покраска (например: белый матовый Arton)" },
+        mountType: {
+          type: "string",
+          enum: ["aluminum_profile", "metal_frame", "direct"],
+          description: "Тип каркаса/крепления",
+        },
+        useGazelle: { type: "boolean", description: "Нужна ли Газель (false если на своей машине)" },
+        gazelleHours: { type: "number", description: "Часов Газели (по умолчанию 1)" },
+        aerialLiftHours: { type: "number", description: "Часов автовышки (0 если без вышки)" },
+        leadId: { type: "string", description: "UUID заказа для сохранения сметы в CRM" },
+        applyPriceToLead: { type: "boolean", description: "Записать ли рекомендуемую цену в offeredPrice заказа" },
+      },
+    },
+  },
+  {
+    type: "function",
+    name: "search_supplier_prices",
+    description: "Найти актуальные закупочные цены материалов у поставщиков в базе CRM (SupplierPrice).",
+    parameters: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Название материала (акрил, ПВХ, блок питания, светодиод...)" },
+      },
+      required: ["query"],
+    },
+  },
+  {
+    type: "function",
+    name: "get_work_rates",
+    description: "Получить тарифы производственных работ и монтажа из CRM (WorkOperation).",
+    parameters: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Необязательный фильтр по названию работы" },
+      },
     },
   },
   {
@@ -972,6 +1036,80 @@ export async function executeCrmTool(
         });
 
         return { attached: createdFiles.length, files: createdFiles };
+      }
+
+      case "calculate_sign_estimate": {
+        const result = await calculateSignEstimate({
+          signType:
+            args.signType === "lightbox" ? "lightbox" : "volume_letters",
+          letterType:
+            typeof args.letterType === "string"
+              ? (args.letterType as SignLetterType)
+              : undefined,
+          lettersCount:
+            typeof args.lettersCount === "number" ? args.lettersCount : undefined,
+          letterHeightCm:
+            typeof args.letterHeightCm === "number" ? args.letterHeightCm : undefined,
+          signWidthCm:
+            typeof args.signWidthCm === "number" ? args.signWidthCm : undefined,
+          signHeightCm:
+            typeof args.signHeightCm === "number" ? args.signHeightCm : undefined,
+          depthCm: typeof args.depthCm === "number" ? args.depthCm : undefined,
+          faceMaterial:
+            typeof args.faceMaterial === "string" ? args.faceMaterial : undefined,
+          bodyMaterial:
+            typeof args.bodyMaterial === "string" ? args.bodyMaterial : undefined,
+          backMaterial:
+            typeof args.backMaterial === "string" ? args.backMaterial : undefined,
+          bodyColor:
+            typeof args.bodyColor === "string" ? args.bodyColor : undefined,
+          mountType:
+            args.mountType === "metal_frame" || args.mountType === "direct"
+              ? args.mountType
+              : "aluminum_profile",
+          useGazelle:
+            typeof args.useGazelle === "boolean" ? args.useGazelle : true,
+          gazelleHours:
+            typeof args.gazelleHours === "number" ? args.gazelleHours : undefined,
+          aerialLiftHours:
+            typeof args.aerialLiftHours === "number" ? args.aerialLiftHours : 0,
+          leadId: typeof args.leadId === "string" ? args.leadId : undefined,
+          applyPriceToLead: Boolean(args.applyPriceToLead),
+          authorName: ctx.authorName,
+        });
+        return result as unknown as Record<string, unknown>;
+      }
+
+      case "search_supplier_prices": {
+        const query = String(args.query || "").trim();
+        const items = await prisma.supplierPrice.findMany({
+          where: query
+            ? {
+                OR: [
+                  { name: { contains: query, mode: "insensitive" } },
+                  { category: { contains: query, mode: "insensitive" } },
+                  { supplier: { contains: query, mode: "insensitive" } },
+                ],
+              }
+            : undefined,
+          take: 15,
+          orderBy: [{ isFavorite: "desc" }, { price: "asc" }],
+          select: { name: true, supplier: true, price: true, unit: true, category: true },
+        });
+        return { count: items.length, items };
+      }
+
+      case "get_work_rates": {
+        const query = typeof args.query === "string" ? args.query.trim() : "";
+        const rates = await prisma.workOperation.findMany({
+          where: query
+            ? { name: { contains: query, mode: "insensitive" } }
+            : undefined,
+          take: 20,
+          orderBy: { name: "asc" },
+          select: { name: true, type: true, unit: true, defaultCost: true, defaultPrice: true },
+        });
+        return { count: rates.length, rates };
       }
 
       case "get_warehouse_stock": {
