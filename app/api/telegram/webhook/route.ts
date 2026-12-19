@@ -1,31 +1,66 @@
 import { NextResponse } from "next/server";
+import { LeadStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { sendMetaConversionEvent, sendYandexConversionEvent } from "@/lib/analytics";
-import { PutObjectCommand } from "@aws-sdk/client-s3";
-import { r2Client, R2_BUCKET_NAME, R2_PUBLIC_URL } from "@/lib/r2";
+import {
+  answerCallbackQuery,
+  downloadTelegramFile,
+  sendChatAction,
+  sendTelegramMessage,
+  uploadBufferToR2,
+} from "@/lib/telegram/api";
+import {
+  isAuthorizedChat,
+  isDuplicateUpdate,
+  isFinanceAuthorizedUser,
+  pushRecentPhoto,
+  resetThreadSession,
+  shouldBotRespondInGroup,
+} from "@/lib/telegram/context";
+import { runTelegramAssistant, type GeminiInputPart } from "@/lib/telegram/gemini";
 
-// Вспомогательная функция отправки сообщения в Telegram
-async function sendTelegramMessage(
-  botToken: string,
-  chatId: string | number,
-  text: string,
-  replyMarkup?: any
-) {
-  try {
-    await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text,
-        parse_mode: "HTML",
-        disable_web_page_preview: true,
-        reply_markup: replyMarkup,
-      }),
-    });
-  } catch (err) {
-    console.error("Failed to send telegram message:", err);
-  }
+interface TelegramUser {
+  id: number;
+  is_bot?: boolean;
+  first_name?: string;
+  username?: string;
+}
+
+interface TelegramPhotoSize {
+  file_id: string;
+  file_size?: number;
+}
+
+interface TelegramMessage {
+  message_id: number;
+  message_thread_id?: number;
+  from?: TelegramUser;
+  chat: {
+    id: number;
+    type?: string;
+    title?: string;
+  };
+  reply_to_message?: {
+    from?: TelegramUser;
+  };
+  text?: string;
+  caption?: string;
+  photo?: TelegramPhotoSize[];
+  voice?: {
+    file_id: string;
+    mime_type?: string;
+  };
+}
+
+interface TelegramUpdate {
+  update_id?: number;
+  callback_query?: {
+    id: string;
+    data?: string;
+    from?: TelegramUser;
+    message?: TelegramMessage;
+  };
+  message?: TelegramMessage;
 }
 
 export async function POST(req: Request) {
@@ -39,7 +74,7 @@ export async function POST(req: Request) {
       }
     }
 
-    const body = await req.json();
+    const body = (await req.json()) as TelegramUpdate;
     const botToken = process.env.TELEGRAM_BOT_TOKEN;
 
     if (!botToken) {
@@ -47,32 +82,28 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    if (isDuplicateUpdate(body.update_id)) {
+      return NextResponse.json({ ok: true });
+    }
+
     // ─────────────────────────────────────────────────────────────
-    // 1. ОБРАБОТКА CALLBACK_QUERY (НАЖАТИЕ ИНЛАЙН-КНОПОК)
+    // 1. ОБРАБОТКА CALLBACK_QUERY (ИНЛАЙН-КНОПКИ)
     // ─────────────────────────────────────────────────────────────
     if (body.callback_query) {
       const callback = body.callback_query;
       const callbackData = callback.data || "";
 
-      // Формат callback_data: "lead_qualify:{leadId}:{NEW_STATUS}"
       if (callbackData.startsWith("lead_qualify:")) {
-        const [, leadId, newStatus] = callbackData.split(":");
+        const [, leadId, rawStatus] = callbackData.split(":");
+        const newStatus = rawStatus as LeadStatus;
 
-        // Ищем лид в БД Prisma
-        const lead = await prisma.lead.findUnique({
-          where: { id: leadId },
-        });
-
+        const lead = await prisma.lead.findUnique({ where: { id: leadId } });
         if (lead) {
-          // 1. Обновляем статус лида в CRM
           const updatedLead = await prisma.lead.update({
             where: { id: leadId },
-            data: {
-              status: newStatus as any,
-            },
+            data: { status: newStatus },
           });
 
-          // 2. Создаем активность в карточке лида CRM
           const managerName = callback.from?.first_name || "Менеджер";
           await prisma.leadActivity.create({
             data: {
@@ -83,67 +114,59 @@ export async function POST(req: Request) {
             },
           });
 
-          // 3. Если статус "В производстве" или "Завершен" — отправляем офлайн-конверсии
-          if (newStatus === "PROCESSED" || newStatus === "COMPLETED") {
+          if (newStatus === LeadStatus.PROCESSED || newStatus === LeadStatus.COMPLETED) {
             const revenue = updatedLead.revenue || updatedLead.prepayment || 50000;
-            
-            // Meta CAPI
+
             await sendMetaConversionEvent({
               name: updatedLead.name,
               phone: updatedLead.phone,
-              revenue: revenue,
+              revenue,
               fbBrowserId: updatedLead.fbBrowserId,
               leadId: updatedLead.id,
             });
 
-            // Google Ads / GA4 Offline Purchase
             if (updatedLead.googleClientId) {
               const { sendGoogleOfflineConversion } = await import("@/lib/analytics");
               await sendGoogleOfflineConversion(updatedLead.googleClientId, revenue);
             }
 
-            // Yandex Offline
             if (updatedLead.yandexClientId) {
               await sendYandexConversionEvent(updatedLead.yandexClientId, revenue);
             }
           }
 
-          // 4. Отвечаем Telegram (убираем крутилку на кнопке)
-          await fetch(`https://api.telegram.org/bot${botToken}/answerCallbackQuery`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              callback_query_id: callback.id,
-              text: `✅ Статус лида "${lead.name}" успешно обновлен на ${newStatus}!`,
-              show_alert: false,
-            }),
-          });
+          await answerCallbackQuery(
+            botToken,
+            callback.id,
+            `✅ Статус лида "${lead.name}" обновлен на ${newStatus}`
+          );
 
-          // Обновляем текст кнопки в Telegram на финальный статус
           const statusLabels: Record<string, string> = {
             IN_PROGRESS: "🟢 Принят в работу",
             PROCESSED: "💰 Оплачен (В производстве)",
             CANCELLED: "🔴 Отменен / Спам",
           };
 
-          await fetch(`https://api.telegram.org/bot${botToken}/editMessageReplyMarkup`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              chat_id: callback.message.chat.id,
-              message_id: callback.message.message_id,
-              reply_markup: {
-                inline_keyboard: [
-                  [
-                    {
-                      text: `✅ ${statusLabels[newStatus] || newStatus}`,
-                      callback_data: "none",
-                    },
+          if (callback.message) {
+            await fetch(`https://api.telegram.org/bot${botToken}/editMessageReplyMarkup`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                chat_id: callback.message.chat.id,
+                message_id: callback.message.message_id,
+                reply_markup: {
+                  inline_keyboard: [
+                    [
+                      {
+                        text: `✅ ${statusLabels[newStatus] || newStatus}`,
+                        callback_data: "none",
+                      },
+                    ],
                   ],
-                ],
-              },
-            }),
-          });
+                },
+              }),
+            });
+          }
         }
       }
 
@@ -151,297 +174,274 @@ export async function POST(req: Request) {
     }
 
     // ─────────────────────────────────────────────────────────────
-    // 2. ОБРАБОТКА ТЕКСТОВЫХ СООБЩЕНИЙ И КОМАНД МЕНЕДЖЕРОВ
+    // 2. ОБРАБОТКА СООБЩЕНИЙ В ЛИЧКЕ И СУПЕРГРУППЕ
     // ─────────────────────────────────────────────────────────────
-    if (body.message) {
-      const message = body.message;
-      const chatId = message.chat.id;
-      const rawText = (message.text || "").trim();
-      const lowerText = rawText.toLowerCase();
+    if (!body.message) {
+      return NextResponse.json({ ok: true });
+    }
 
-      // Проверка авторизации (если указаны TELEGRAM_CHAT_ID)
-      const allowedChats = (process.env.TELEGRAM_CHAT_ID || "")
-        .split(",")
-        .map((id) => id.trim())
-        .filter(Boolean);
+    const message = body.message;
+    const chatId = message.chat.id;
+    const threadId = message.message_thread_id;
+    const userId = message.from?.id;
+    const authorName =
+      message.from?.first_name || message.from?.username || "Сотрудник";
 
-      if (allowedChats.length > 0 && !allowedChats.includes(String(chatId))) {
-        console.warn(`[Telegram Webhook] Unauthorized access attempt from chatId: ${chatId}`);
-        await sendTelegramMessage(
-          botToken,
-          chatId,
-          "🔒 Доступ ограничен. Данный чат не зарегистрирован в качестве администратора CRM ADLight."
-        );
-        return NextResponse.json({ ok: true });
-      }
+    const rawText = (message.text || message.caption || "").trim();
+    const cleanedText = rawText.replace(/@[a-zA-Z0-9_]+/g, "").trim();
+    const lowerText = cleanedText.toLowerCase();
 
-      // ── А. ОБРАБОТКА ФОТО ──
-      if (message.photo && Array.isArray(message.photo) && message.photo.length > 0) {
-        const bestPhoto = message.photo[message.photo.length - 1];
-        const caption = message.caption || "";
-
-        try {
-          // Получаем путь к файлу через Telegram Bot API
-          const fileRes = await fetch(
-            `https://api.telegram.org/bot${botToken}/getFile?file_id=${bestPhoto.file_id}`
-          );
-          const fileData = await fileRes.json();
-
-          if (fileData.ok && fileData.result?.file_path) {
-            const downloadUrl = `https://api.telegram.org/file/bot${botToken}/${fileData.result.file_path}`;
-            const imgBuffer = await fetch(downloadUrl).then((r) => r.arrayBuffer());
-
-            const fileKey = `telegram/${Date.now()}-${bestPhoto.file_id}.jpg`;
-
-            await r2Client.send(
-              new PutObjectCommand({
-                Bucket: R2_BUCKET_NAME,
-                Key: fileKey,
-                Body: Buffer.from(imgBuffer),
-                ContentType: "image/jpeg",
-              })
-            );
-
-            const publicUrl = `${R2_PUBLIC_URL}/${fileKey}`;
-
-            // Если в подписи указан номер телефона или имя, пытаемся прикрепить к сделке
-            let attachedInfo = "";
-            if (caption.trim()) {
-              const matchedLead = await prisma.lead.findFirst({
-                where: {
-                  OR: [
-                    { phone: { contains: caption.replace(/[^0-9]/g, "") } },
-                    { name: { contains: caption.trim(), mode: "insensitive" } },
-                  ],
-                },
-                orderBy: { updatedAt: "desc" },
-              });
-
-              if (matchedLead) {
-                await prisma.leadFile.create({
-                  data: {
-                    leadId: matchedLead.id,
-                    name: `Фото из Telegram (${caption.trim()})`,
-                    url: publicUrl,
-                    fileKey: fileKey,
-                    size: bestPhoto.file_size || 0,
-                    mimeType: "image/jpeg",
-                  },
-                });
-                attachedInfo = `\n📎 Прикреплено к сделке: <b>${matchedLead.name}</b>`;
-              }
-            }
-
-            await sendTelegramMessage(
-              botToken,
-              chatId,
-              `✅ <b>Фото успешно загружено в Cloudflare R2!</b>\n🔗 <a href="${publicUrl}">Открыть изображение</a>${attachedInfo}`
-            );
-            return NextResponse.json({ ok: true });
-          }
-        } catch (uploadErr) {
-          console.error("Failed to upload photo from Telegram:", uploadErr);
-          await sendTelegramMessage(
-            botToken,
-            chatId,
-            "⚠️ Не удалось загрузить фото в хранилище. Попробуйте еще раз."
-          );
-          return NextResponse.json({ ok: true });
-        }
-      }
-
-      // ── Б. КОМАНДА: /start ИЛИ /help ──
-      if (lowerText === "/start" || lowerText === "/help" || lowerText === "помощь" || lowerText === "меню") {
-        const welcomeText = `
-⚡️ <b>Ассистент CRM ADLight</b>
-
-Доступные быстрые команды:
-💼 <b>/kassa</b> — текущий баланс кассы и выводы партнеров
-📋 <b>/leads</b> — сводка по активным заявкам
-🔍 <b>/search [имя или телефон]</b> — поиск клиента или сделки
-📸 Отправьте фото с подписью — оно автоматически сохранится в Cloudflare R2
-
-🌐 <b>Веб-панель:</b> <a href="https://crm.adlight.kz">crm.adlight.kz</a>
-`;
-        await sendTelegramMessage(botToken, chatId, welcomeText, {
-          keyboard: [
-            [{ text: "💼 Касса" }, { text: "📋 Заявки" }],
-            [{ text: "🌐 Открыть CRM" }],
-          ],
-          resize_keyboard: true,
-        });
-        return NextResponse.json({ ok: true });
-      }
-
-      // ── В. КОМАНДА: /kassa ИЛИ /finance ──
-      if (lowerText === "/kassa" || lowerText === "/finance" || lowerText === "касса" || lowerText === "💼 касса" || lowerText === "баланс") {
-        const [state, withdrawals] = await Promise.all([
-          prisma.companyState.findUnique({ where: { id: "global" } }),
-          prisma.dbTransaction.groupBy({
-            by: ["partner"],
-            where: { type: "WITHDRAWAL_PARTNER" },
-            _sum: { amount: true },
-          }),
-        ]);
-
-        const cashbox = state?.cashbox || 0;
-        const daniil = withdrawals.find((w) => w.partner === "DANIIL")?._sum.amount || 0;
-        const elisey = withdrawals.find((w) => w.partner === "ELISEY")?._sum.amount || 0;
-
-        const kassaText = `
-💼 <b>Финансовый баланс ADLight</b>
-──────────────────
-💵 <b>Касса фирмы:</b> <code>${cashbox.toLocaleString("ru")} ₸</code>
-
-👤 <b>Выведено партнерами:</b>
-▫️ Даниил: <code>${daniil.toLocaleString("ru")} ₸</code>
-▫️ Елисей (Я): <code>${elisey.toLocaleString("ru")} ₸</code>
-
-──────────────────
-🔗 <a href="https://crm.adlight.kz/finance">Управление финансами в CRM</a>
-`;
-        await sendTelegramMessage(botToken, chatId, kassaText);
-        return NextResponse.json({ ok: true });
-      }
-
-      // ── Г. КОМАНДА: /leads ИЛИ /status ──
-      if (lowerText === "/leads" || lowerText === "/status" || lowerText === "лиды" || lowerText === "заявки" || lowerText === "📋 заявки") {
-        const [newCount, inProgressCount, processedCount, recentNew] = await Promise.all([
-          prisma.lead.count({ where: { status: "NEW" } }),
-          prisma.lead.count({ where: { status: "IN_PROGRESS" } }),
-          prisma.lead.count({ where: { status: "PROCESSED" } }),
-          prisma.lead.findMany({
-            where: { status: "NEW" },
-            orderBy: { createdAt: "desc" },
-            take: 3,
-            select: { id: true, name: true, phone: true, source: true },
-          }),
-        ]);
-
-        let leadsText = `
-📋 <b>Сводка по сделкам ADLight</b>
-──────────────────
-🔥 Новые заявки: <b>${newCount}</b>
-⚙️ В работе: <b>${inProgressCount}</b>
-🏭 В производстве: <b>${processedCount}</b>
-`;
-
-        if (recentNew.length > 0) {
-          leadsText += `\n<b>Свежие необработанные:</b>\n`;
-          recentNew.forEach((l, idx) => {
-            leadsText += `${idx + 1}. <b>${l.name}</b> — <a href="tel:${l.phone}">${l.phone}</a>\n   🔗 <a href="https://crm.adlight.kz/leads?id=${l.id}">Открыть сделку</a>\n`;
-          });
-        }
-
-        leadsText += `\n──────────────────\n🔗 <a href="https://crm.adlight.kz/leads">Все заявки в CRM</a>`;
-
-        await sendTelegramMessage(botToken, chatId, leadsText);
-        return NextResponse.json({ ok: true });
-      }
-
-      // ── Д. ССЫЛКА НА CRM ──
-      if (lowerText === "🌐 открыть crm" || lowerText === "crm") {
-        await sendTelegramMessage(
-          botToken,
-          chatId,
-          `🚀 <b>Прямой вход в систему:</b>\n\n👉 <a href="https://crm.adlight.kz">crm.adlight.kz</a>`
-        );
-        return NextResponse.json({ ok: true });
-      }
-
-      // ── Е. КОМАНДА: /search <запрос> ──
-      if (lowerText.startsWith("/search") || lowerText.startsWith("поиск") || lowerText.startsWith("найти")) {
-        const query = rawText
-          .replace(/^\/(search|find)/i, "")
-          .replace(/^(поиск|найти)/i, "")
-          .trim();
-
-        if (!query) {
-          await sendTelegramMessage(
-            botToken,
-            chatId,
-            "🔍 Укажите имя или номер телефона для поиска. Пример: <code>/search Аслан</code> или <code>/search 7701</code>"
-          );
-          return NextResponse.json({ ok: true });
-        }
-
-        const cleanDigits = query.replace(/[^0-9]/g, "");
-
-        const foundLeads = await prisma.lead.findMany({
-          where: {
-            OR: [
-              { name: { contains: query, mode: "insensitive" } },
-              ...(cleanDigits ? [{ phone: { contains: cleanDigits } }] : []),
-            ],
-          },
-          take: 5,
-          orderBy: { updatedAt: "desc" },
-          select: { id: true, name: true, phone: true, status: true, revenue: true },
-        });
-
-        if (foundLeads.length === 0) {
-          await sendTelegramMessage(
-            botToken,
-            chatId,
-            `🔍 По запросу "<b>${query}</b>" ничего не найдено в базе заявок.`
-          );
-          return NextResponse.json({ ok: true });
-        }
-
-        let searchResultText = `🔍 <b>Найдено сделок (${foundLeads.length}):</b>\n──────────────────\n`;
-        foundLeads.forEach((l, idx) => {
-          searchResultText += `${idx + 1}. <b>${l.name}</b> (${l.status})\n   📱 ${l.phone}\n   💰 ${l.revenue ? l.revenue.toLocaleString("ru") + " ₸" : "Сумма не указана"}\n   🔗 <a href="https://crm.adlight.kz/leads?id=${l.id}">Открыть сделку</a>\n\n`;
-        });
-
-        await sendTelegramMessage(botToken, chatId, searchResultText);
-        return NextResponse.json({ ok: true });
-      }
-
-      // ── Ж. ИНТЕЛЛЕКТУАЛЬНЫЙ AI-ОТВЕТЧИК (ЕСЛИ ЗАДАН GEMINI_API_KEY) ──
-      const geminiApiKey = process.env.GEMINI_API_KEY;
-      if (geminiApiKey && rawText.length > 3) {
-        try {
-          const aiResponse = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                contents: [
-                  {
-                    parts: [
-                      {
-                        text: `Ты — интеллектуальный ассистент руководства рекламно-производственной компании ADLight (г. Алматы, Казахстан). 
-Отвечай емко, профессионально, дружелюбно и по делу на русском языке.
-Если пользователь задает вопрос о производстве, материалах, ценах или советуется — помоги ему.
-Вопрос руководителя: "${rawText}"`,
-                      },
-                    ],
-                  },
-                ],
-              }),
-            }
-          );
-
-          const aiData = await aiResponse.json();
-          const replyText =
-            aiData?.candidates?.[0]?.content?.parts?.[0]?.text ||
-            "Я получил ваш вопрос, но не смог сформировать ответ. Используйте /help для просмотра команд.";
-
-          await sendTelegramMessage(botToken, chatId, `🤖 ${replyText}`);
-          return NextResponse.json({ ok: true });
-        } catch (aiErr) {
-          console.error("Gemini AI API error:", aiErr);
-        }
-      }
-
-      // Дефолтный ответ на неизвестные сообщения
+    // Команда /id доступна до проверки TELEGRAM_CHAT_ID, чтобы легко узнать ID новой группы и веток
+    if (lowerText === "/id") {
       await sendTelegramMessage(
         botToken,
         chatId,
-        `Я не распознал команду "<b>${rawText}</b>".\nОтправьте <b>/help</b> для просмотра списка команд или <b>/kassa</b> для проверки баланса.`
+        [
+          `🆔 <b>Идентификаторы чата</b>`,
+          `• <code>chatId</code>: <code>${chatId}</code>`,
+          `• <code>threadId</code>: <code>${threadId ?? "нет (основной чат)"}</code>`,
+          `• <code>userId</code>: <code>${userId ?? "неизвестно"}</code>`,
+          `• <code>chatType</code>: <code>${message.chat.type || "unknown"}</code>`,
+        ].join("\n"),
+        { threadId, replyToMessageId: message.message_id }
       );
       return NextResponse.json({ ok: true });
+    }
+
+    if (!isAuthorizedChat(chatId)) {
+      console.warn(`[Telegram Webhook] Unauthorized access attempt from chatId: ${chatId}`);
+      if (message.chat.type === "private") {
+        await sendTelegramMessage(
+          botToken,
+          chatId,
+          `🔒 Доступ ограничен. Ваш chatId: <code>${chatId}</code>`
+        );
+      }
+      return NextResponse.json({ ok: true });
+    }
+
+    const hasPhoto = Boolean(message.photo && message.photo.length > 0);
+    const hasVoice = Boolean(message.voice?.file_id);
+    const isReplyToBot = Boolean(message.reply_to_message?.from?.is_bot);
+
+    // ── А. ПРЕДЗАГРУЗКА ФОТО В CLOUDFLARE R2 ──
+    let uploadedPhotoData: { url: string; base64: string; mimeType: string } | null = null;
+    if (hasPhoto && message.photo) {
+      const bestPhoto = message.photo[message.photo.length - 1];
+      const downloaded = await downloadTelegramFile(botToken, bestPhoto.file_id);
+      if (downloaded) {
+        const fileKey = `telegram/${Date.now()}-${bestPhoto.file_id}.jpg`;
+        const publicUrl = await uploadBufferToR2(downloaded.buffer, fileKey, "image/jpeg");
+
+        pushRecentPhoto(chatId, threadId, {
+          url: publicUrl,
+          fileKey,
+          size: bestPhoto.file_size || downloaded.buffer.length,
+          mimeType: "image/jpeg",
+          caption: rawText,
+          uploadedAt: Date.now(),
+        });
+
+        uploadedPhotoData = {
+          url: publicUrl,
+          base64: downloaded.buffer.toString("base64"),
+          mimeType: "image/jpeg",
+        };
+      }
+    }
+
+    // Проверяем, обращаются ли к боту (в супергруппе игнорируем обычную переписку)
+    if (
+      !shouldBotRespondInGroup({
+        chatType: message.chat.type,
+        text: rawText,
+        hasPhoto,
+        hasVoice,
+        isReplyToBot,
+        threadId,
+      })
+    ) {
+      return NextResponse.json({ ok: true });
+    }
+
+    // ── Б. БЫСТРЫЕ КОМАНДЫ ──
+    if (lowerText === "/start" || lowerText === "/help" || lowerText === "помощь" || lowerText === "меню") {
+      const welcomeText = [
+        "⚡️ <b>AI-Ассистент CRM ADLight</b>",
+        "",
+        "Я работаю с базой заказов, фото, сметами, складом и планами цеха:",
+        "• <i>«Найди заказ PolBar и скинь фото»</i>",
+        "• <i>«Обнови размеры по заказу Аслан: 3.5м х 0.8м, акрил 3мм»</i>",
+        "• <i>«Добавь план в цех на завтра: раскрой букв для PolBar»</i>",
+        "• <i>«Какие задачи горят на этой неделе?»</i>",
+        "• Отправьте фото + подпись (например: <i>«Замер фасада для PolBar»</i>) — сохраню в R2 и прикреплю к сделке.",
+        "",
+        "Команды: <code>/kassa</code> · <code>/leads</code> · <code>/id</code> · <code>/reset</code>",
+      ].join("\n");
+
+      await sendTelegramMessage(botToken, chatId, welcomeText, {
+        threadId,
+        replyToMessageId: message.message_id,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (lowerText === "/reset") {
+      resetThreadSession(chatId, threadId);
+      await sendTelegramMessage(
+        botToken,
+        chatId,
+        "🧹 Контекст диалога в этой ветке сброшен.",
+        { threadId, replyToMessageId: message.message_id }
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (lowerText === "/kassa" || lowerText === "/finance" || lowerText === "касса" || lowerText === "💼 касса") {
+      if (!isFinanceAuthorizedUser(userId)) {
+        await sendTelegramMessage(
+          botToken,
+          chatId,
+          "🔒 Доступ к финансовой сводке ограничен.",
+          { threadId, replyToMessageId: message.message_id }
+        );
+        return NextResponse.json({ ok: true });
+      }
+
+      const [state, withdrawals] = await Promise.all([
+        prisma.companyState.findUnique({ where: { id: "global" } }),
+        prisma.dbTransaction.groupBy({
+          by: ["partner"],
+          where: { type: "WITHDRAWAL_PARTNER" },
+          _sum: { amount: true },
+        }),
+      ]);
+
+      const cashbox = state?.cashbox || 0;
+      const daniil = withdrawals.find((w) => w.partner === "DANIIL")?._sum.amount || 0;
+      const elisey = withdrawals.find((w) => w.partner === "ELISEY")?._sum.amount || 0;
+
+      await sendTelegramMessage(
+        botToken,
+        chatId,
+        [
+          "💼 <b>Финансовый баланс ADLight</b>",
+          "──────────────────",
+          `💵 <b>Касса фирмы:</b> <code>${cashbox.toLocaleString("ru")} ₸</code>`,
+          `▫️ Даниил: <code>${daniil.toLocaleString("ru")} ₸</code>`,
+          `▫️ Елисей: <code>${elisey.toLocaleString("ru")} ₸</code>`,
+          "──────────────────",
+          `🔗 <a href="https://crm.adlight.kz/finance">Открыть финансы в CRM</a>`,
+        ].join("\n"),
+        { threadId, replyToMessageId: message.message_id }
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (lowerText === "/leads" || lowerText === "/status" || lowerText === "лиды" || lowerText === "📋 заявки") {
+      const [newCount, inProgressCount, processedCount, recentNew] = await Promise.all([
+        prisma.lead.count({ where: { status: "NEW", deletedAt: null } }),
+        prisma.lead.count({ where: { status: "IN_PROGRESS", deletedAt: null } }),
+        prisma.lead.count({ where: { status: "PROCESSED", deletedAt: null } }),
+        prisma.lead.findMany({
+          where: { status: "NEW", deletedAt: null },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+          select: { id: true, name: true, phone: true },
+        }),
+      ]);
+
+      const lines = [
+        "📋 <b>Сводка по заказам ADLight</b>",
+        "──────────────────",
+        `🔥 Новые: <b>${newCount}</b>`,
+        `⚙️ В работе: <b>${inProgressCount}</b>`,
+        `🏭 В производстве: <b>${processedCount}</b>`,
+      ];
+
+      if (recentNew.length > 0) {
+        lines.push("", "<b>Свежие необработанные:</b>");
+        recentNew.forEach((l, idx) => {
+          lines.push(
+            `${idx + 1}. <b>${l.name}</b> — <a href="tel:${l.phone}">${l.phone}</a> (<a href="https://crm.adlight.kz/leads/${l.id}">CRM</a>)`
+          );
+        });
+      }
+
+      await sendTelegramMessage(botToken, chatId, lines.join("\n"), {
+        threadId,
+        replyToMessageId: message.message_id,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    // ── В. ПЕРЕДАЧА ЗАПРОСА В GEMINI AI-АССИСТЕНТ ──
+    await sendChatAction(botToken, chatId, "typing", threadId);
+
+    const toolCtx = {
+      botToken,
+      chatId,
+      threadId,
+      userId,
+      authorName,
+    };
+
+    try {
+      let assistantInput: string | GeminiInputPart[] = cleanedText || rawText;
+
+      if (uploadedPhotoData) {
+        const parts: GeminiInputPart[] = [
+          {
+            type: "image",
+            data: uploadedPhotoData.base64,
+            mime_type: uploadedPhotoData.mimeType,
+          },
+          {
+            type: "text",
+            text:
+              cleanedText ||
+              "Пользователь загрузил это фото (уже сохранено в R2). Помоги прикрепить его к заказу, если указаны детали.",
+          },
+        ];
+        assistantInput = parts;
+      } else if (hasVoice && message.voice) {
+        const voiceFile = await downloadTelegramFile(botToken, message.voice.file_id);
+        if (voiceFile) {
+          assistantInput = [
+            {
+              type: "audio",
+              data: voiceFile.buffer.toString("base64"),
+              mime_type: message.voice.mime_type || "audio/ogg",
+            },
+            {
+              type: "text",
+              text: "Расшифруй голосовое сообщение сотрудника и выполни его запрос в CRM.",
+            },
+          ];
+        }
+      }
+
+      if (
+        typeof assistantInput === "string" &&
+        !assistantInput.trim()
+      ) {
+        return NextResponse.json({ ok: true });
+      }
+
+      const reply = await runTelegramAssistant(assistantInput, toolCtx);
+
+      await sendTelegramMessage(botToken, chatId, reply, {
+        threadId,
+        replyToMessageId: message.message_id,
+      });
+    } catch (aiErr) {
+      console.error("[Telegram AI Assistant] Error:", aiErr);
+      await sendTelegramMessage(
+        botToken,
+        chatId,
+        "⚠️ Не удалось обработать запрос через Gemini. Попробуйте ещё раз или используйте <code>/help</code>.",
+        { threadId, replyToMessageId: message.message_id }
+      );
     }
 
     return NextResponse.json({ ok: true });
