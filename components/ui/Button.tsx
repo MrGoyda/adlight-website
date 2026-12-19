@@ -47,7 +47,7 @@ export default function Button({
   const baseStyles = "relative overflow-hidden group inline-flex items-center justify-center font-sans rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/50 disabled:opacity-50 disabled:cursor-not-allowed select-none transition-[transform,background-color,border-color,color,box-shadow] duration-200 ease-out hover:-translate-y-[2px] hover:scale-[1.02] active:scale-[0.97] active:translate-y-0";
 
   const variants = {
-    solid: "bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white font-extrabold shadow-lg shadow-orange-950/15 border border-orange-500/20",
+    solid: "bg-orange-600 bg-gradient-to-r from-orange-600 to-red-600 hover:bg-orange-500 hover:from-orange-500 hover:to-red-500 text-white font-extrabold shadow-lg shadow-orange-950/15 border border-orange-500/20",
     secondary: "bg-slate-800 hover:bg-slate-700 text-white font-bold border border-slate-700 hover:border-slate-600",
     outline: "bg-transparent hover:bg-slate-800 text-slate-300 hover:text-white font-bold border border-slate-700 hover:border-slate-500",
     ghost: "bg-transparent hover:bg-slate-800 text-slate-400 hover:text-white font-bold border border-transparent",
