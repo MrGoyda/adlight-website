@@ -2,6 +2,7 @@ import {
   FileCategory,
   LeadStatus,
   PartnerName,
+  PortfolioStatus,
   TaskPriority,
   TaskStage,
   TaskStatus,
@@ -319,6 +320,72 @@ export const CRM_TOOLS: GeminiToolDefinition[] = [
     parameters: {
       type: "object",
       properties: {},
+    },
+  },
+  {
+    type: "function",
+    name: "get_portfolio_cases",
+    description:
+      "Получить кейсы портфолио с сайта ADLight (название, цена, срок, материалы, адрес, ссылки и фото). Можно искать по названию/материалу или запросить последние кейсы.",
+    parameters: {
+      type: "object",
+      properties: {
+        query: {
+          type: "string",
+          description: "Необязательный поисковый запрос (например: PolBar, неон, Визит, LUNDA)",
+        },
+        category: {
+          type: "string",
+          description: "Необязательная категория (letters, lightbox, neon, roof, panel, interior, stands, window-branding)",
+        },
+        sendPhotos: {
+          type: "boolean",
+          description: "Если true — сразу отправить фото найденного кейса в текущий чат",
+        },
+        limit: {
+          type: "integer",
+          description: "Количество кейсов (по умолчанию 5, максимум 10)",
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    name: "get_reviews",
+    description:
+      "Получить опубликованные отзывы клиентов (2GIS и др.) из базы данных сайта: автор, оценка, текст, дата, ссылка на отзыв и связанный кейс.",
+    parameters: {
+      type: "object",
+      properties: {
+        query: {
+          type: "string",
+          description: "Необязательный поиск по имени автора или тексту отзыва",
+        },
+        minRating: {
+          type: "integer",
+          description: "Минимальная оценка (1-5)",
+        },
+        limit: {
+          type: "integer",
+          description: "Количество отзывов (по умолчанию 5, максимум 15)",
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    name: "get_site_page_info",
+    description:
+      "Прочитать содержимое публичной страницы сайта adlight.kz (услуги, цены, дизайн-код, контакты, калькулятор и т.д.) для ответа на вопросы по сайту.",
+    parameters: {
+      type: "object",
+      properties: {
+        path: {
+          type: "string",
+          description: "Путь на сайте adlight.kz, например: '/', '/services', '/services/volume-letters', '/design-code', '/calculator', '/contacts', '/portfolio'",
+        },
+      },
+      required: ["path"],
     },
   },
 ];
@@ -717,6 +784,165 @@ export async function executeCrmTool(
             withdrawals.find((w) => w.partner === "DANIIL")?._sum.amount || 0,
           eliseyWithdrawn:
             withdrawals.find((w) => w.partner === "ELISEY")?._sum.amount || 0,
+        };
+      }
+
+      case "get_portfolio_cases": {
+        const query = typeof args.query === "string" ? args.query.trim() : "";
+        const category = typeof args.category === "string" ? args.category.trim() : "";
+        const sendPhotos = Boolean(args.sendPhotos);
+        const limit = Math.min(Math.max(Number(args.limit) || 5, 1), 10);
+
+        const cases = await prisma.portfolioItem.findMany({
+          where: {
+            status: PortfolioStatus.PUBLISHED,
+            ...(category ? { categories: { has: category } } : {}),
+            ...(query
+              ? {
+                  OR: [
+                    { title: { contains: query, mode: "insensitive" } },
+                    { slug: { contains: query, mode: "insensitive" } },
+                    { description: { contains: query, mode: "insensitive" } },
+                    { location: { contains: query, mode: "insensitive" } },
+                  ],
+                }
+              : {}),
+          },
+          take: limit,
+          orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            date: true,
+            completionTime: true,
+            priceLabel: true,
+            priceExact: true,
+            categories: true,
+            description: true,
+            location: true,
+            techSpecs: true,
+            coverImage: true,
+            gallery: true,
+          },
+        });
+
+        if (sendPhotos && cases.length > 0) {
+          const target = cases[0];
+          const urls =
+            target.gallery.length > 0
+              ? target.gallery
+              : target.coverImage
+                ? [target.coverImage]
+                : [];
+          if (urls.length > 0) {
+            await sendTelegramMediaGroup(
+              ctx.botToken,
+              ctx.chatId,
+              urls,
+              `📸 Фото кейса <b>${target.title}</b>`,
+              { threadId: ctx.threadId }
+            );
+          }
+        }
+
+        return {
+          count: cases.length,
+          cases: cases.map((c) => ({
+            ...c,
+            url: `https://adlight.kz/portfolio/${c.slug}`,
+          })),
+        };
+      }
+
+      case "get_reviews": {
+        const query = typeof args.query === "string" ? args.query.trim() : "";
+        const minRating = typeof args.minRating === "number" ? args.minRating : undefined;
+        const limit = Math.min(Math.max(Number(args.limit) || 5, 1), 15);
+
+        const reviews = await prisma.review.findMany({
+          where: {
+            isPublished: true,
+            ...(minRating ? { rating: { gte: minRating } } : {}),
+            ...(query
+              ? {
+                  OR: [
+                    { authorName: { contains: query, mode: "insensitive" } },
+                    { authorRole: { contains: query, mode: "insensitive" } },
+                    { text: { contains: query, mode: "insensitive" } },
+                  ],
+                }
+              : {}),
+          },
+          take: limit,
+          orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+          select: {
+            id: true,
+            authorName: true,
+            authorRole: true,
+            rating: true,
+            text: true,
+            publishedAt: true,
+            source: true,
+            sourceUrl: true,
+            portfolioItem: {
+              select: { title: true, slug: true },
+            },
+          },
+        });
+
+        return {
+          count: reviews.length,
+          reviews: reviews.map((r) => ({
+            ...r,
+            caseUrl: r.portfolioItem?.slug
+              ? `https://adlight.kz/portfolio/${r.portfolioItem.slug}`
+              : null,
+          })),
+        };
+      }
+
+      case "get_site_page_info": {
+        const rawPath = String(args.path || "/").trim();
+        const normalizedPath = rawPath.startsWith("http")
+          ? new URL(rawPath).pathname
+          : rawPath.startsWith("/")
+            ? rawPath
+            : `/${rawPath}`;
+
+        const targetUrl = `https://adlight.kz${normalizedPath}`;
+        const res = await fetch(targetUrl, {
+          headers: { "User-Agent": "ADLight-CRM-Bot/1.0" },
+        });
+        if (!res.ok) {
+          return { error: `Страница ${targetUrl} вернула HTTP ${res.status}` };
+        }
+
+        const html = await res.text();
+        const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        const descMatch = html.match(
+          /<meta[^>]*name=["']description["'][^>]*content=["']([\s\S]*?)["'][^>]*>/i
+        );
+        const mainMatch = html.match(/<main[^>]*>([\s\S]*?)<\/main>/i);
+        const bodySource = mainMatch ? mainMatch[1] : html;
+
+        const cleanText = bodySource
+          .replace(/<script[\s\S]*?<\/script>/gi, " ")
+          .replace(/<style[\s\S]*?<\/style>/gi, " ")
+          .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
+          .replace(/<[^>]+>/g, " ")
+          .replace(/&nbsp;/g, " ")
+          .replace(/&quot;/g, '"')
+          .replace(/&amp;/g, "&")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 7500);
+
+        return {
+          url: targetUrl,
+          title: titleMatch ? titleMatch[1].trim() : "",
+          description: descMatch ? descMatch[1].trim() : "",
+          content: cleanText,
         };
       }
 
