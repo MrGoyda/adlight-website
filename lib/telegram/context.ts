@@ -163,7 +163,12 @@ export function shouldBotRespondInGroup(params: {
     return true;
   }
 
-  // Фото или голос с подписью/обращением или в ветке замеров
+  // Голосовые сообщения в активных ветках или при явном включении авто-голоса
+  if (params.hasVoice && process.env.TELEGRAM_VOICE_ALL_THREADS === "true") {
+    return true;
+  }
+
+  // Фото или голос с подписью/обращением
   if (params.hasPhoto && trimmed.length > 0) {
     return true;
   }

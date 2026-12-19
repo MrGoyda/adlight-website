@@ -753,3 +753,91 @@ export async function generateLeadPipelineTasks(
     return { success: false, error: message };
   }
 }
+
+/**
+ * Формирует и отправляет актуальный план задач цеха на сегодня в Telegram-чат/ветку.
+ */
+export async function sendDailyTasksDigestToTelegram(): Promise<TaskActionResult> {
+  try {
+    const user = await getCurrentUserProfile();
+    if (!user || !user.isActive) {
+      return { success: false, error: "Требуется авторизация" };
+    }
+
+    const botToken = process.env.TELEGRAM_BOT_TOKEN;
+    const rawChats = (process.env.TELEGRAM_CHAT_ID || "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean);
+
+    if (!botToken || rawChats.length === 0) {
+      return { success: false, error: "Telegram не настроен в переменных окружения" };
+    }
+
+    const tasks = await prisma.crmTask.findMany({
+      where: {
+        status: { in: [TaskStatus.TODO, TaskStatus.IN_PROGRESS] },
+      },
+      orderBy: [{ priority: "asc" }, { dueDate: "asc" }],
+      take: 25,
+      include: {
+        lead: { select: { name: true, address: true } },
+        assigneeUser: { select: { name: true } },
+      },
+    });
+
+    if (tasks.length === 0) {
+      return { success: false, error: "Нет активных задач для отправки" };
+    }
+
+    const stageLabels: Record<TaskStage, string> = {
+      MEASUREMENT: "📐 Замер",
+      SUPPLY: "🛒 Закуп",
+      PRODUCTION: "⚙️ Раскрой/Цех",
+      ASSEMBLY: "🔨 Сборка",
+      INSTALLATION: "🏗️ Монтаж",
+      HANDOVER: "🤝 Сдача",
+      GENERAL: "📌 Общие",
+    };
+
+    const now = Date.now();
+    const lines: string[] = [
+      `📋 <b>План цеха ADLight (${new Date().toLocaleDateString("ru-RU")})</b>`,
+      `Отправил: <b>${user.name}</b> • Активных задач: <b>${tasks.length}</b>`,
+      "──────────────────",
+    ];
+
+    tasks.slice(0, 18).forEach((t, idx) => {
+      const stageTag = stageLabels[t.stage] || t.stage;
+      const isUrgent =
+        t.priority === TaskPriority.URGENT ||
+        (t.dueDate && t.dueDate.getTime() < now);
+      const prefix = isUrgent ? "🔥 " : t.status === TaskStatus.IN_PROGRESS ? "⚙️ " : "• ";
+      const leadSuffix = t.lead ? ` — <i>${t.lead.name}</i>` : "";
+      const who = t.assigneeUser?.name || t.assignee || "";
+      const whoSuffix = who ? ` [${who}]` : "";
+      lines.push(`${idx + 1}. ${prefix}${stageTag}: <b>${t.title}</b>${leadSuffix}${whoSuffix}`);
+    });
+
+    lines.push("──────────────────", `🔗 <a href="https://crm.adlight.kz/admin/tasks">Открыть задачи цеха</a>`);
+
+    const { sendTelegramMessage } = await import("@/lib/telegram/api");
+    const targetChatId = rawChats[rawChats.length - 1];
+    const threadRaw = process.env.TELEGRAM_TASKS_THREAD_ID;
+    const threadId = threadRaw ? Number(threadRaw) : undefined;
+
+    const sent = await sendTelegramMessage(botToken, targetChatId, lines.join("\n"), {
+      threadId: threadId && !Number.isNaN(threadId) ? threadId : undefined,
+    });
+
+    if (!sent) {
+      return { success: false, error: "Не удалось отправить сообщение в Telegram" };
+    }
+
+    return { success: true, count: tasks.length };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Ошибка отправки сводки в Telegram";
+    console.error("[Tasks] sendDailyTasksDigestToTelegram error:", error);
+    return { success: false, error: message };
+  }
+}

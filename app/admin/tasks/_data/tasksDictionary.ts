@@ -8,6 +8,7 @@ export const TASKS_DICTIONARY = {
 
   tabs: {
     agenda: "Фокус дня",
+    byOrder: "По заказам",
     kanban: "Канбан цеха",
     calendar: "Календарь выездов",
   },

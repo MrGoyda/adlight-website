@@ -1,24 +1,36 @@
 "use client";
 
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { 
-  CrmTaskItem, 
-  TasksViewMode, 
+import { toast } from "@/lib/toast";
+import {
+  CrmTaskItem,
+  TaskFilterAssignee,
+  TaskFilterDue,
+  TaskFilterStage,
+  TasksViewMode,
   TaskStage,
-  TeamMemberSimple
+  TeamMemberSimple,
 } from "../_types/taskTypes";
+import { sendDailyTasksDigestToTelegram } from "../actions";
 import TasksTabBar from "./TasksTabBar";
+import { TasksToolbar } from "./TasksToolbar";
 import { TasksKpiHeader } from "./TasksKpiHeader";
 import TasksAgendaView from "./views/TasksAgendaView";
+import TasksByOrderView from "./views/TasksByOrderView";
 import TasksKanbanView from "./views/TasksKanbanView";
 import TasksCalendarView from "./views/TasksCalendarView";
 
-// Ленивые модальные окна
-const TaskQuickCreateModal = dynamic(() => import("./TaskQuickCreateModal"), { ssr: false });
-const TaskExpenseModal = dynamic(() => import("./TaskExpenseModal"), { ssr: false });
-const TaskDetailModal = dynamic(() => import("./TaskDetailModal"), { ssr: false });
+const TaskQuickCreateModal = dynamic(() => import("./TaskQuickCreateModal"), {
+  ssr: false,
+});
+const TaskExpenseModal = dynamic(() => import("./TaskExpenseModal"), {
+  ssr: false,
+});
+const TaskDetailModal = dynamic(() => import("./TaskDetailModal"), {
+  ssr: false,
+});
 
 interface TasksDashboardProps {
   tasks: CrmTaskItem[];
@@ -38,12 +50,46 @@ export default function TasksDashboard({
   const router = useRouter();
 
   const [viewMode, setViewMode] = useState<TasksViewMode>("AGENDA");
+  const [assigneeFilter, setAssigneeFilter] = useState<TaskFilterAssignee>("ALL");
+  const [stageFilter, setStageFilter] = useState<TaskFilterStage>("ALL");
+  const [dueFilter, setDueFilter] = useState<TaskFilterDue>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isSendingDigest, setIsSendingDigest] = useState(false);
 
   // Модальные окна
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [createDefaultStage, setCreateDefaultStage] = useState<TaskStage>("GENERAL");
   const [expenseTask, setExpenseTask] = useState<CrmTaskItem | null>(null);
   const [detailTask, setDetailTask] = useState<CrmTaskItem | null>(null);
+
+  // Чтение начального режима/этапа из URL при монтировании
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const v = params.get("view") as TasksViewMode | null;
+    if (v && ["AGENDA", "BY_ORDER", "KANBAN", "CALENDAR"].includes(v)) {
+      setViewMode(v);
+    }
+    const s = params.get("stage") as TaskFilterStage | null;
+    if (s) setStageFilter(s);
+  }, []);
+
+  const handleChangeView = useCallback((nextView: TasksViewMode) => {
+    setViewMode(nextView);
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", nextView);
+    window.history.replaceState({}, "", url.toString());
+  }, []);
+
+  const handleStageFilterChange = useCallback((nextStage: TaskFilterStage) => {
+    setStageFilter(nextStage);
+    const url = new URL(window.location.href);
+    if (nextStage === "ALL") {
+      url.searchParams.delete("stage");
+    } else {
+      url.searchParams.set("stage", nextStage);
+    }
+    window.history.replaceState({}, "", url.toString());
+  }, []);
 
   // Сводные KPI метрики центра задач O(N)
   const stats = useMemo(() => {
@@ -75,9 +121,77 @@ export default function TasksDashboard({
     return { active, inProgress, urgent, completed };
   }, [tasks]);
 
+  // Единая фильтрация для всех 4 видов
+  const filteredTasks = useMemo(() => {
+    const now = new Date();
+    const todayStr = now.toDateString();
+    const weekEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).getTime();
+    const q = searchQuery.trim().toLowerCase();
+
+    return tasks.filter((task) => {
+      if (assigneeFilter === "UNASSIGNED") {
+        if (task.assigneeId || task.assignee) return false;
+      } else if (assigneeFilter !== "ALL") {
+        const matchesUser =
+          task.assigneeId === assigneeFilter ||
+          task.assigneeUser?.id === assigneeFilter ||
+          task.assigneeUser?.name === assigneeFilter ||
+          task.assignee === assigneeFilter;
+        if (!matchesUser) return false;
+      }
+
+      if (stageFilter !== "ALL" && task.stage !== stageFilter) {
+        return false;
+      }
+
+      if (dueFilter !== "ALL") {
+        const dueTime = task.dueDate ? new Date(task.dueDate).getTime() : null;
+        if (dueFilter === "URGENT") {
+          const isOverdue = dueTime !== null && task.status !== "DONE" && dueTime < now.getTime();
+          if (task.priority !== "URGENT" && !isOverdue) return false;
+        } else if (dueFilter === "TODAY") {
+          if (!task.dueDate || new Date(task.dueDate).toDateString() !== todayStr) {
+            return false;
+          }
+        } else if (dueFilter === "WEEK") {
+          if (dueTime === null || dueTime > weekEnd) return false;
+        }
+      }
+
+      if (q) {
+        const hay = [
+          task.title,
+          task.description || "",
+          task.lead?.name || "",
+          task.lead?.address || "",
+          task.assigneeUser?.name || "",
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+
+      return true;
+    });
+  }, [tasks, assigneeFilter, stageFilter, dueFilter, searchQuery]);
+
   const handleRefresh = useCallback(() => {
     router.refresh();
   }, [router]);
+
+  const handleSendDigest = useCallback(async () => {
+    setIsSendingDigest(true);
+    try {
+      const res = await sendDailyTasksDigestToTelegram();
+      if (res.success) {
+        toast.success(`План цеха (${res.count || 0} задач) отправлен в Telegram`);
+      } else if ("error" in res) {
+        toast.error(res.error);
+      }
+    } finally {
+      setIsSendingDigest(false);
+    }
+  }, []);
 
   const handleOpenCreateForStage = useCallback((stage: TaskStage) => {
     setCreateDefaultStage(stage);
@@ -112,17 +226,32 @@ export default function TasksDashboard({
       {/* ── ТАБ-БАР РЕЖИМОВ ПЛАНИРОВАНИЯ ── */}
       <TasksTabBar
         currentTab={viewMode}
-        onChangeTab={setViewMode}
+        onChangeTab={handleChangeView}
         onOpenCreate={() => {
           setCreateDefaultStage("GENERAL");
           setIsCreateOpen(true);
         }}
+        onSendDigest={handleSendDigest}
+        isSendingDigest={isSendingDigest}
       />
 
-      {/* ── РЕЖИМ 1: ФОКУС ДНЯ (THINGS 3 STYLE) ── */}
+      {/* ── ФИЛЬТРЫ ПО ИСПОЛНИТЕЛЮ, ЭТАПУ, СРОКУ И ПОИСКУ ── */}
+      <TasksToolbar
+        assigneeFilter={assigneeFilter}
+        onAssigneeFilterChange={setAssigneeFilter}
+        stageFilter={stageFilter}
+        onStageFilterChange={handleStageFilterChange}
+        dueFilter={dueFilter}
+        onDueFilterChange={setDueFilter}
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+        teamMembers={teamMembers}
+      />
+
+      {/* ── РЕЖИМ 1: ФОКУС ДНЯ ── */}
       {viewMode === "AGENDA" && (
         <TasksAgendaView
-          tasks={tasks}
+          tasks={filteredTasks}
           teamMembers={teamMembers}
           onOpenExpenseModal={handleOpenExpenseModal}
           onOpenDetailModal={handleOpenDetailModal}
@@ -130,10 +259,20 @@ export default function TasksDashboard({
         />
       )}
 
-      {/* ── РЕЖИМ 2: КАНБАН ЦЕХА (LINEAR STYLE) ── */}
+      {/* ── РЕЖИМ 2: ПО ЗАКАЗАМ ── */}
+      {viewMode === "BY_ORDER" && (
+        <TasksByOrderView
+          tasks={filteredTasks}
+          onOpenExpenseModal={handleOpenExpenseModal}
+          onOpenDetailModal={handleOpenDetailModal}
+          onRefresh={handleRefresh}
+        />
+      )}
+
+      {/* ── РЕЖИМ 3: КАНБАН ЦЕХА ── */}
       {viewMode === "KANBAN" && (
         <TasksKanbanView
-          tasks={tasks}
+          tasks={filteredTasks}
           teamMembers={teamMembers}
           onOpenExpenseModal={handleOpenExpenseModal}
           onOpenQuickCreate={handleOpenCreateForStage}
@@ -142,10 +281,10 @@ export default function TasksDashboard({
         />
       )}
 
-      {/* ── РЕЖИМ 3: КАЛЕНДАРЬ ВЫЕЗДОВ (TIMELINE) ── */}
+      {/* ── РЕЖИМ 4: КАЛЕНДАРЬ ВЫЕЗДОВ ── */}
       {viewMode === "CALENDAR" && (
         <TasksCalendarView
-          tasks={tasks}
+          tasks={filteredTasks}
           teamMembers={teamMembers}
           onOpenExpenseModal={handleOpenExpenseModal}
           onOpenDetailModal={handleOpenDetailModal}

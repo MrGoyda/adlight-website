@@ -1,32 +1,32 @@
 "use client";
 
 import React, { useState, useEffect, useTransition } from "react";
-import { 
-  Check, 
-  Clock, 
-  DollarSign, 
-  User, 
-  ChevronDown, 
-  ChevronUp, 
-  Trash2, 
+import {
+  Check,
+  Clock,
+  DollarSign,
+  User,
+  ChevronDown,
+  ChevronUp,
+  Trash2,
   ExternalLink,
   Layers,
   MapPin,
   Briefcase,
   Sparkles,
+  Play,
 } from "lucide-react";
 import { triggerHaptic } from "@/lib/haptics";
 import { toast } from "@/lib/toast";
-import { 
-  updateTaskStatus, 
-  toggleSubtask, 
-  deleteTask 
+import { cn } from "@/lib/utils";
+import {
+  updateTaskStatus,
+  toggleSubtask,
+  deleteTask,
 } from "../actions";
-import { 
-  CrmTaskItem, 
-  TaskStatus, 
-  TaskStage, 
-  TaskPriority 
+import {
+  CrmTaskItem,
+  TaskStatus,
 } from "../_types/taskTypes";
 import { TASKS_DICTIONARY } from "../_data/tasksDictionary";
 import { STAGE_CONFIG, PRIORITY_CONFIG } from "../_data/stageConfig";
@@ -47,13 +47,12 @@ function TaskCardComponent({
   const dict = TASKS_DICTIONARY;
   const [, startTransition] = useTransition();
 
-  // Оптимистичный локальный статус и подзадачи
   const [currentStatus, setCurrentStatus] = useState<TaskStatus>(task.status);
   const [subtasks, setSubtasks] = useState(task.subtasks);
   const [showSubtasks, setShowSubtasks] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [nowMs] = useState(() => Date.now());
 
-  // Синхронизация при обновлении родительских данных
   useEffect(() => {
     setCurrentStatus(task.status);
   }, [task.status]);
@@ -63,19 +62,38 @@ function TaskCardComponent({
   }, [task.subtasks]);
 
   const isDone = currentStatus === "DONE";
+  const isInProgress = currentStatus === "IN_PROGRESS";
   const stageMeta = STAGE_CONFIG[task.stage] || STAGE_CONFIG.GENERAL;
   const StageIcon = stageMeta.icon;
   const priorityStyle = PRIORITY_CONFIG[task.priority] || PRIORITY_CONFIG.NORMAL;
 
-  // Проверка просроченности
   const dueDateObj = task.dueDate ? new Date(task.dueDate) : null;
-  const isOverdue = dueDateObj ? (!isDone && dueDateObj.getTime() < Date.now()) : false;
-  const isToday = dueDateObj ? new Date().toDateString() === dueDateObj.toDateString() : false;
+  const isOverdue = dueDateObj ? !isDone && dueDateObj.getTime() < nowMs : false;
+  const isToday = dueDateObj
+    ? new Date(nowMs).toDateString() === dueDateObj.toDateString()
+    : false;
 
   const handleToggleComplete = async (e: React.MouseEvent) => {
     e.stopPropagation();
     triggerHaptic("medium");
-    const nextStatus = isDone ? "TODO" : "DONE";
+    const nextStatus: TaskStatus = isDone ? "TODO" : "DONE";
+    setCurrentStatus(nextStatus);
+
+    startTransition(async () => {
+      const res = await updateTaskStatus(task.id, nextStatus);
+      if (!res.success && "error" in res) {
+        toast.error(res.error);
+        setCurrentStatus(task.status);
+      } else {
+        onRefresh();
+      }
+    });
+  };
+
+  const handleStartProgress = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    triggerHaptic("light");
+    const nextStatus: TaskStatus = isInProgress ? "TODO" : "IN_PROGRESS";
     setCurrentStatus(nextStatus);
 
     startTransition(async () => {
@@ -124,50 +142,62 @@ function TaskCardComponent({
   };
 
   const completedSubtasksCount = subtasks.filter((s) => s.isCompleted).length;
+  const subtaskProgress =
+    subtasks.length > 0 ? Math.round((completedSubtasksCount / subtasks.length) * 100) : 0;
 
   return (
     <div
       onClick={() => onOpenDetailModal?.(task)}
-      className={`p-4 rounded-3xl border transition-all duration-150 select-none bg-white relative group space-y-3 cursor-pointer ${
-        isDone 
-          ? "border-slate-200/70 bg-slate-50/50 opacity-75" 
-          : isOverdue 
-            ? "border-rose-300 ring-2 ring-rose-500/10 shadow-xs hover:border-rose-400" 
-            : "border-slate-200/90 shadow-2xs hover:border-slate-300 hover:shadow-xs"
-      }`}
+      className={cn(
+        "p-4 rounded-3xl border transition-all duration-150 select-none bg-white relative group space-y-3 cursor-pointer overflow-hidden",
+        isDone
+          ? "border-slate-200/70 bg-slate-50/50 opacity-75"
+          : isOverdue
+            ? "border-rose-300 ring-2 ring-rose-500/10 shadow-xs hover:border-rose-400"
+            : isInProgress
+              ? "border-orange-300/80 shadow-xs hover:border-orange-400"
+              : "border-slate-200/90 shadow-2xs hover:border-slate-300 hover:shadow-sm"
+      )}
     >
       {/* ── ВЕРХНЯЯ СТРОКА: ЧЕКБОКС + ЗАГОЛОВОК + ДЕЙСТВИЯ ── */}
       <div className="flex items-start gap-3">
-        {/* Микро-чекбокс с тактильным кругом */}
         <button
           type="button"
           onClick={handleToggleComplete}
           aria-label={isDone ? "Вернуть в работу" : "Отметить выполненной"}
-          className={`w-6 h-6 rounded-xl flex items-center justify-center border transition-all shrink-0 mt-0.5 cursor-pointer touch-manipulation active:scale-90 ${
+          className={cn(
+            "w-6 h-6 rounded-xl flex items-center justify-center border transition-all shrink-0 mt-0.5 cursor-pointer touch-manipulation active:scale-90",
             isDone
               ? "bg-emerald-600 border-emerald-600 text-white shadow-xs shadow-emerald-600/30"
               : "border-slate-300 hover:border-orange-500 bg-white"
-          }`}
+          )}
           title={isDone ? "Вернуть в работу" : "Отметить выполненной"}
         >
           {isDone && <Check className="w-3.5 h-3.5 stroke-[3]" />}
         </button>
 
-        {/* Заголовок и привязка к сделке */}
         <div className="min-w-0 flex-1">
-          <h4
-            className={`font-black text-xs sm:text-sm leading-snug transition ${
-              isDone ? "line-through text-slate-400" : "text-slate-900"
-            }`}
-          >
-            {task.title}
-          </h4>
+          <div className="flex items-center gap-2">
+            <h4
+              className={cn(
+                "font-black text-xs sm:text-sm leading-snug transition line-clamp-2",
+                isDone ? "line-through text-slate-400" : "text-slate-900"
+              )}
+            >
+              {task.title}
+            </h4>
+          </div>
 
-          {/* Связанный заказ */}
+          {task.description && (
+            <p className="text-[11px] font-medium text-slate-500 leading-relaxed line-clamp-2 mt-1">
+              {task.description}
+            </p>
+          )}
+
           {task.lead && (
-            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+            <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
               <a
-                href={`/admin/leads?search=${encodeURIComponent(task.lead.name)}`}
+                href={`/admin/leads/${task.lead.id}`}
                 target="_blank"
                 rel="noreferrer"
                 onClick={(e) => e.stopPropagation()}
@@ -179,48 +209,68 @@ function TaskCardComponent({
               </a>
 
               {task.lead.address && (
-                <span className="inline-flex items-center gap-1 text-[10px] text-slate-400 font-medium truncate max-w-[180px]">
+                <a
+                  href={`https://2gis.kz/astana/search/${encodeURIComponent(task.lead.address)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  title="Открыть адрес в 2GIS"
+                  className="inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-orange-600 font-medium truncate max-w-[190px] transition-colors"
+                >
                   <span>•</span>
-                  <MapPin className="w-2.5 h-2.5 shrink-0 text-slate-400" />
+                  <MapPin className="w-2.5 h-2.5 shrink-0" />
                   <span className="truncate">{task.lead.address}</span>
-                </span>
+                </a>
               )}
             </div>
           )}
         </div>
 
-        {/* Удаление */}
         <button
           type="button"
           onClick={handleDelete}
           disabled={isDeleting}
           aria-label={dict.actions.delete}
-          className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0"
+          className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0"
           title={dict.actions.delete}
         >
           <Trash2 className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      {/* ── ТЕГИ И БЕЙДЖИ (ЭТАП, ДЕДЛАЙН, ИСПОЛНИТЕЛЬ, БЮДЖЕТ) ── */}
-      <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-extrabold pt-1">
-        {/* Этап производства */}
+      {/* ── ТЕГИ И БЕЙДЖИ ── */}
+      <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-extrabold pt-0.5">
         <span
-          className={`px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${stageMeta.badgeBg} ${stageMeta.badgeText} ${stageMeta.badgeBorder}`}
+          className={cn(
+            "px-2 py-0.5 rounded-full border inline-flex items-center gap-1",
+            stageMeta.badgeBg,
+            stageMeta.badgeText,
+            stageMeta.badgeBorder
+          )}
         >
           <StageIcon className="w-2.5 h-2.5" />
           <span>{dict.kanbanStages[task.stage] || task.stage}</span>
         </span>
 
-        {/* Приоритет */}
+        {isInProgress && (
+          <span className="px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 inline-flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
+            В работе
+          </span>
+        )}
+
         {task.priority !== "NORMAL" && (
-          <span className={`px-2 py-0.5 rounded-full border flex items-center gap-1 ${priorityStyle.text}`}>
-            <span className={`w-1.5 h-1.5 rounded-full ${priorityStyle.dot}`} />
+          <span
+            className={cn(
+              "px-2 py-0.5 rounded-full border flex items-center gap-1",
+              priorityStyle.text
+            )}
+          >
+            <span className={cn("w-1.5 h-1.5 rounded-full", priorityStyle.dot)} />
             {dict.priorities[task.priority]}
           </span>
         )}
 
-        {/* Ответственный */}
         {task.assigneeUser ? (
           <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 flex items-center gap-1 font-bold">
             <span
@@ -240,16 +290,16 @@ function TaskCardComponent({
           </span>
         )}
 
-        {/* Срок выполнения / Дедлайн */}
         {dueDateObj && (
           <span
-            className={`px-2 py-0.5 rounded-full flex items-center gap-1 ${
+            className={cn(
+              "px-2 py-0.5 rounded-full flex items-center gap-1",
               isOverdue
                 ? "bg-rose-50 text-rose-700 border border-rose-200 font-black"
                 : isToday
                   ? "bg-amber-50 text-amber-700 border border-amber-200 font-black"
                   : "bg-slate-100 text-slate-600"
-            }`}
+            )}
           >
             <Clock className="w-2.5 h-2.5" />
             {isOverdue ? "Просрочено: " : isToday ? "Сегодня, " : ""}
@@ -257,7 +307,6 @@ function TaskCardComponent({
           </span>
         )}
 
-        {/* Автоматически сгенерировано */}
         {task.isAutoGenerated && (
           <span className="px-1.5 py-0.5 rounded-full bg-purple-50 text-purple-600 border border-purple-200/80 text-[9px] inline-flex items-center gap-1">
             <Sparkles className="w-2.5 h-2.5 text-purple-600" />
@@ -266,29 +315,57 @@ function TaskCardComponent({
         )}
       </div>
 
-      {/* ── КНОПКИ ДЕЙСТВИЙ (ФИНАНСЫ & ЧЕК-ЛИСТ) ── */}
-      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
-        {/* Кнопка списания расхода */}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            triggerHaptic("medium");
-            onOpenExpenseModal(task);
-          }}
-          aria-label={dict.actions.recordExpense}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-700 font-extrabold text-[11px] transition cursor-pointer active:scale-95 touch-manipulation"
-        >
-          <DollarSign className="w-3.5 h-3.5 text-rose-500" />
-          <span>{dict.actions.recordExpense}</span>
-          {task.actualCost && task.actualCost > 0 ? (
-            <span className="font-mono text-rose-600 ml-1">
-              ({task.actualCost.toLocaleString("ru-RU")}&nbsp;₸)
-            </span>
-          ) : null}
-        </button>
+      {/* ── ПРОГРЕСС-БАР ЧЕК-ЛИСТА ── */}
+      {subtasks.length > 0 && (
+        <div className="space-y-1">
+          <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div
+              style={{ width: `${subtaskProgress}%` }}
+              className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+            />
+          </div>
+        </div>
+      )}
 
-        {/* Аккордеон подпунктов */}
+      {/* ── КНОПКИ ДЕЙСТВИЙ ── */}
+      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {!isDone && (
+            <button
+              type="button"
+              onClick={handleStartProgress}
+              className={cn(
+                "inline-flex items-center gap-1 px-2.5 py-1 rounded-xl font-extrabold text-[11px] transition cursor-pointer active:scale-95 touch-manipulation",
+                isInProgress
+                  ? "bg-orange-100 text-orange-700 hover:bg-orange-200"
+                  : "bg-slate-100 hover:bg-orange-50 hover:text-orange-700 text-slate-700"
+              )}
+            >
+              <Play className="w-3 h-3 fill-current" />
+              <span>{isInProgress ? "Пауза" : "В работу"}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              triggerHaptic("medium");
+              onOpenExpenseModal(task);
+            }}
+            aria-label={dict.actions.recordExpense}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-700 font-extrabold text-[11px] transition cursor-pointer active:scale-95 touch-manipulation"
+          >
+            <DollarSign className="w-3.5 h-3.5 text-rose-500" />
+            <span>{dict.actions.recordExpense}</span>
+            {task.actualCost && task.actualCost > 0 ? (
+              <span className="font-mono text-rose-600 ml-1">
+                ({task.actualCost.toLocaleString("ru-RU")}&nbsp;₸)
+              </span>
+            ) : null}
+          </button>
+        </div>
+
         {subtasks.length > 0 && (
           <button
             type="button"
@@ -298,13 +375,17 @@ function TaskCardComponent({
               setShowSubtasks((prev) => !prev);
             }}
             aria-label="Показать чек-лист подзадач"
-            className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-slate-800 transition cursor-pointer py-1"
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-slate-800 transition cursor-pointer py-1 shrink-0"
           >
             <Layers className="w-3 h-3 text-slate-400" />
             <span>
               {completedSubtasksCount}/{subtasks.length}
             </span>
-            {showSubtasks ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            {showSubtasks ? (
+              <ChevronUp className="w-3 h-3" />
+            ) : (
+              <ChevronDown className="w-3 h-3" />
+            )}
           </button>
         )}
       </div>
@@ -322,18 +403,20 @@ function TaskCardComponent({
               className="flex items-center gap-2 py-1 px-2 rounded-xl hover:bg-slate-50 cursor-pointer select-none transition text-xs"
             >
               <div
-                className={`w-4 h-4 rounded-md border flex items-center justify-center transition shrink-0 ${
+                className={cn(
+                  "w-4 h-4 rounded-md border flex items-center justify-center transition shrink-0",
                   s.isCompleted
                     ? "bg-emerald-600 border-emerald-600 text-white"
                     : "border-slate-300 bg-white"
-                }`}
+                )}
               >
                 {s.isCompleted && <Check className="w-2.5 h-2.5 stroke-[3]" />}
               </div>
               <span
-                className={`font-semibold transition ${
+                className={cn(
+                  "font-semibold transition",
                   s.isCompleted ? "line-through text-slate-400" : "text-slate-800"
-                }`}
+                )}
               >
                 {s.title}
               </span>

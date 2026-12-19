@@ -54,11 +54,12 @@ export interface CrmTaskItem {
   subtasks: CrmSubtaskItem[];
 }
 
-export type TasksViewMode = "AGENDA" | "KANBAN" | "CALENDAR";
+export type TasksViewMode = "AGENDA" | "BY_ORDER" | "KANBAN" | "CALENDAR";
 
 export type TaskFilterAssignee = "ALL" | "UNASSIGNED" | string;
 export type TaskFilterStage = "ALL" | TaskStage;
 export type TaskFilterStatus = "ALL" | TaskStatus;
+export type TaskFilterDue = "ALL" | "URGENT" | "TODAY" | "WEEK";
 
 export interface TaskQuickCreatePayload {
   title: string;

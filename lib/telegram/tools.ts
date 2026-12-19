@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import {
   FileCategory,
   LeadStatus,
@@ -141,9 +142,38 @@ export const CRM_TOOLS: GeminiToolDefinition[] = [
   },
   {
     type: "function",
+    name: "create_lead",
+    description:
+      "Создать новую заявку/заказ в CRM (например, если менеджер или замерщик надиктовал нового клиента).",
+    parameters: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Имя клиента или название компании/магазина" },
+        phone: { type: "string", description: "Номер телефона (если назван)" },
+        address: { type: "string", description: "Адрес объекта/замера" },
+        calcDetails: { type: "string", description: "Размеры, материалы, описание вывески" },
+        offeredPrice: { type: "number", description: "Озвученная цена в тенге" },
+        comment: { type: "string", description: "Дополнительные заметки" },
+        source: { type: "string", description: "Источник (по умолчанию 'Telegram AI')" },
+      },
+      required: ["name"],
+    },
+  },
+  {
+    type: "function",
+    name: "get_team_members",
+    description:
+      "Получить список сотрудников команды ADLight (UserProfile) с их ID и ролями, чтобы назначать ответственных на задачи и заказы.",
+    parameters: {
+      type: "object",
+      properties: {},
+    },
+  },
+  {
+    type: "function",
     name: "create_task",
     description:
-      "Создать новый план или задачу в CRM (CrmTask), при необходимости привязав к заказу, этапу производства и сроку.",
+      "Создать новый план или задачу в CRM (CrmTask) с чек-листом подзадач, привязкой к заказу, этапу производства, исполнителю и сроку.",
     parameters: {
       type: "object",
       properties: {
@@ -184,10 +214,32 @@ export const CRM_TOOLS: GeminiToolDefinition[] = [
         assignee: {
           type: "string",
           enum: ["DANIIL", "ELISEY"],
-          description: "Ответственный партнёр",
+          description: "Ответственный партнёр (если Даниил или Елисей)",
+        },
+        assigneeId: {
+          type: "string",
+          description: "UUID сотрудника из UserProfile (через get_team_members)",
+        },
+        subtasks: {
+          type: "array",
+          items: { type: "string" },
+          description: "Список шагов чек-листа внутри задачи (например: ['Раскрой ПВХ', 'Покраска борта', 'Сборка диодов'])",
         },
       },
       required: ["title"],
+    },
+  },
+  {
+    type: "function",
+    name: "toggle_subtask",
+    description: "Отметить пункт чек-листа внутри задачи цеха выполненным или невыполненным.",
+    parameters: {
+      type: "object",
+      properties: {
+        subtaskId: { type: "string", description: "UUID подзадачи (CrmSubtask.id)" },
+        isCompleted: { type: "boolean", description: "true — выполнено, false — не выполнено" },
+      },
+      required: ["subtaskId", "isCompleted"],
     },
   },
   {
@@ -552,11 +604,61 @@ export async function executeCrmTool(
           orderBy: [{ priority: "asc" }, { dueDate: "asc" }, { createdAt: "desc" }],
           include: {
             lead: { select: { id: true, name: true, address: true } },
-            subtasks: { select: { title: true, isCompleted: true } },
+            assigneeUser: { select: { id: true, name: true, role: true } },
+            subtasks: {
+              orderBy: { order: "asc" },
+              select: { id: true, title: true, isCompleted: true },
+            },
           },
         });
 
         return { count: tasks.length, tasks };
+      }
+
+      case "create_lead": {
+        const name = String(args.name || "").trim();
+        if (!name) return { error: "name обязателен" };
+
+        const phone = typeof args.phone === "string" && args.phone.trim()
+          ? args.phone.trim()
+          : "Не указан";
+
+        const lead = await prisma.lead.create({
+          data: {
+            name,
+            phone,
+            address: typeof args.address === "string" ? args.address : undefined,
+            calcDetails: typeof args.calcDetails === "string" ? args.calcDetails : undefined,
+            offeredPrice: typeof args.offeredPrice === "number" ? args.offeredPrice : undefined,
+            comment: typeof args.comment === "string" ? args.comment : undefined,
+            source: typeof args.source === "string" ? args.source : "Telegram AI",
+          },
+        });
+
+        await prisma.leadActivity.create({
+          data: {
+            leadId: lead.id,
+            text: `Создана заявка через Telegram AI-ассистента`,
+            author: ctx.authorName,
+            type: "NOTE",
+          },
+        });
+
+        revalidatePath("/admin/leads");
+        return {
+          created: true,
+          lead,
+          crmUrl: `https://crm.adlight.kz/leads/${lead.id}`,
+        };
+      }
+
+      case "get_team_members": {
+        const members = await prisma.userProfile.findMany({
+          where: { isActive: true },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true, role: true },
+        });
+        return { count: members.length, members };
       }
 
       case "create_task": {
@@ -571,10 +673,15 @@ export async function executeCrmTool(
             : TaskPriority.NORMAL;
         const assignee =
           typeof args.assignee === "string" ? (args.assignee as PartnerName) : undefined;
+        const assigneeId =
+          typeof args.assigneeId === "string" ? args.assigneeId : undefined;
         const leadId = typeof args.leadId === "string" ? args.leadId : undefined;
         const dueDate = parseOptionalDate(
           typeof args.dueDate === "string" ? args.dueDate : undefined
         );
+        const rawSubtasks = Array.isArray(args.subtasks)
+          ? args.subtasks.map((s) => String(s).trim()).filter(Boolean)
+          : [];
 
         const task = await prisma.crmTask.create({
           data: {
@@ -584,11 +691,51 @@ export async function executeCrmTool(
             priority,
             dueDate,
             assignee,
+            assigneeId,
             leadId,
+            ...(rawSubtasks.length > 0
+              ? {
+                  subtasks: {
+                    create: rawSubtasks.map((stTitle, idx) => ({
+                      title: stTitle,
+                      order: idx,
+                    })),
+                  },
+                }
+              : {}),
+          },
+          include: {
+            subtasks: { select: { id: true, title: true, isCompleted: true } },
           },
         });
 
+        if (leadId) {
+          await prisma.leadActivity.create({
+            data: {
+              leadId,
+              text: `Поставлена задача в цех: «${title}» (${stage})`,
+              author: ctx.authorName,
+              type: "NOTE",
+            },
+          });
+        }
+
+        revalidatePath("/admin/tasks");
         return { created: true, task };
+      }
+
+      case "toggle_subtask": {
+        const subtaskId = String(args.subtaskId || "").trim();
+        const isCompleted = Boolean(args.isCompleted);
+        if (!subtaskId) return { error: "subtaskId обязателен" };
+
+        const updated = await prisma.crmSubtask.update({
+          where: { id: subtaskId },
+          data: { isCompleted },
+        });
+
+        revalidatePath("/admin/tasks");
+        return { updated: true, subtask: updated };
       }
 
       case "update_task_status": {
@@ -604,6 +751,7 @@ export async function executeCrmTool(
           },
         });
 
+        revalidatePath("/admin/tasks");
         return { updated: true, task: updated };
       }
 
@@ -663,6 +811,8 @@ export async function executeCrmTool(
           }),
         ]);
 
+        revalidatePath("/admin/leads");
+        revalidatePath(`/admin/leads/${leadId}`);
         return {
           updated: true,
           lead: updated,
@@ -685,6 +835,7 @@ export async function executeCrmTool(
           },
         });
 
+        revalidatePath(`/admin/leads/${leadId}`);
         return { created: true, activity };
       }
 
