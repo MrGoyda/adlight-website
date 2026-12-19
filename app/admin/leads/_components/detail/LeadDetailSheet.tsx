@@ -192,6 +192,8 @@ function LeadDetailSheetContent({
                   setPhone={state.setPhone}
                   address={state.address}
                   setAddress={state.setAddress}
+                  twoGisUrl={state.twoGisUrl}
+                  setTwoGisUrl={state.setTwoGisUrl}
                   appDate={state.appDate}
                   setAppDate={state.setAppDate}
                   deadline={state.deadline}

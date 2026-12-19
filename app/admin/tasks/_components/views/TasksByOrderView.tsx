@@ -18,6 +18,7 @@ interface OrderGroup {
   leadName: string;
   phone: string;
   address?: string | null;
+  twoGisUrl?: string | null;
   deadline?: string | null;
   tasks: CrmTaskItem[];
   completedCount: number;
@@ -51,6 +52,7 @@ export default function TasksByOrderView({
           leadName: task.lead.name,
           phone: task.lead.phone,
           address: task.lead.address,
+          twoGisUrl: task.lead.twoGisUrl,
           deadline: task.lead.deadline,
           tasks: [task],
           completedCount: task.status === "DONE" ? 1 : 0,
@@ -117,14 +119,18 @@ export default function TasksByOrderView({
                   >
                     <Phone className="w-3 h-3" /> {group.phone}
                   </a>
-                  {group.address && (
+                  {(group.twoGisUrl || group.address) && (
                     <a
-                      href={`https://2gis.kz/astana/search/${encodeURIComponent(group.address)}`}
+                      href={
+                        group.twoGisUrl
+                          ? group.twoGisUrl
+                          : `https://2gis.kz/astana/search/${encodeURIComponent(group.address || "")}`
+                      }
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 hover:text-orange-600"
                     >
-                      <MapPin className="w-3 h-3" /> {group.address}
+                      <MapPin className="w-3 h-3" /> {group.address || "Маршрут 2GIS"}
                     </a>
                   )}
                   {group.totalExpense > 0 && (

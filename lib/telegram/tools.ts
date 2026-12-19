@@ -151,6 +151,7 @@ export const CRM_TOOLS: GeminiToolDefinition[] = [
         name: { type: "string", description: "Имя клиента или название компании/магазина" },
         phone: { type: "string", description: "Номер телефона (если назван)" },
         address: { type: "string", description: "Адрес объекта/замера" },
+        twoGisUrl: { type: "string", description: "Ссылка на 2GIS (https://go.2gis.com/... или https://2gis.kz/...)" },
         calcDetails: { type: "string", description: "Размеры, материалы, описание вывески" },
         offeredPrice: { type: "number", description: "Озвученная цена в тенге" },
         comment: { type: "string", description: "Дополнительные заметки" },
@@ -272,6 +273,10 @@ export const CRM_TOOLS: GeminiToolDefinition[] = [
           description: "Обновлённые размеры, материалы и тех. детали вывески",
         },
         address: { type: "string", description: "Адрес объекта/замера" },
+        twoGisUrl: {
+          type: "string",
+          description: "Ссылка на 2GIS-карту / маршрут объекта (https://go.2gis.com/... или https://2gis.kz/...)",
+        },
         appointmentDate: {
           type: "string",
           description: "Дата и время замера (ISO формат)",
@@ -485,6 +490,7 @@ export async function executeCrmTool(
             phone: true,
             status: true,
             address: true,
+            twoGisUrl: true,
             offeredPrice: true,
             revenue: true,
             deadline: true,
@@ -603,7 +609,7 @@ export async function executeCrmTool(
           take: limit,
           orderBy: [{ priority: "asc" }, { dueDate: "asc" }, { createdAt: "desc" }],
           include: {
-            lead: { select: { id: true, name: true, address: true } },
+            lead: { select: { id: true, name: true, address: true, twoGisUrl: true } },
             assigneeUser: { select: { id: true, name: true, role: true } },
             subtasks: {
               orderBy: { order: "asc" },
@@ -628,6 +634,7 @@ export async function executeCrmTool(
             name,
             phone,
             address: typeof args.address === "string" ? args.address : undefined,
+            twoGisUrl: typeof args.twoGisUrl === "string" ? args.twoGisUrl : undefined,
             calcDetails: typeof args.calcDetails === "string" ? args.calcDetails : undefined,
             offeredPrice: typeof args.offeredPrice === "number" ? args.offeredPrice : undefined,
             comment: typeof args.comment === "string" ? args.comment : undefined,
@@ -762,6 +769,7 @@ export async function executeCrmTool(
         const data: Record<string, unknown> = {};
         if (typeof args.calcDetails === "string") data.calcDetails = args.calcDetails;
         if (typeof args.address === "string") data.address = args.address;
+        if (typeof args.twoGisUrl === "string") data.twoGisUrl = args.twoGisUrl;
         if (typeof args.comment === "string") data.comment = args.comment;
         if (typeof args.offeredPrice === "number") data.offeredPrice = args.offeredPrice;
         if (typeof args.status === "string") data.status = args.status as LeadStatus;
@@ -794,6 +802,7 @@ export async function executeCrmTool(
               name: true,
               status: true,
               address: true,
+              twoGisUrl: true,
               calcDetails: true,
               offeredPrice: true,
               appointmentDate: true,

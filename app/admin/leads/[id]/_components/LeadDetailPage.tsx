@@ -147,6 +147,8 @@ export default function LeadDetailPage({
                 setPhone={state.setPhone}
                 address={state.address}
                 setAddress={state.setAddress}
+                twoGisUrl={state.twoGisUrl}
+                setTwoGisUrl={state.setTwoGisUrl}
                 appDate={state.appDate}
                 setAppDate={state.setAppDate}
                 deadline={state.deadline}
@@ -281,9 +283,34 @@ export default function LeadDetailPage({
                   value={state.address}
                   onChange={(e) => state.setAddress(e.target.value)}
                   onBlur={() => state.autoSaveLead({ address: state.address })}
-                  placeholder="г. Алматы, пр. Достык, 180, ТЦ 'Dostyk Plaza'..."
+                  placeholder="г. Астана, ул. Кенесары, 40..."
                   className="w-full bg-slate-50/70 border border-slate-200/80 rounded-2xl py-2.5 px-3.5 text-xs font-semibold text-slate-900 focus:bg-white focus:border-orange-500 focus:outline-none transition"
                 />
+                <div className="mt-2 flex items-center gap-2">
+                  <input
+                    type="url"
+                    value={state.twoGisUrl}
+                    onChange={(e) => state.setTwoGisUrl(e.target.value)}
+                    onBlur={() => state.autoSaveLead({ twoGisUrl: state.twoGisUrl })}
+                    placeholder="Ссылка на 2GIS: https://go.2gis.com/..."
+                    className="flex-1 bg-slate-50/70 border border-slate-200/80 rounded-2xl py-2 px-3.5 text-xs font-medium text-slate-700 focus:bg-white focus:border-orange-500 focus:outline-none transition"
+                  />
+                  {(state.twoGisUrl || state.address) && (
+                    <a
+                      href={
+                        state.twoGisUrl
+                          ? state.twoGisUrl
+                          : `https://2gis.kz/astana/search/${encodeURIComponent(state.address)}`
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3 py-2 rounded-2xl bg-orange-50 hover:bg-orange-100 border border-orange-200/70 text-orange-700 text-xs font-bold inline-flex items-center gap-1 shrink-0 transition"
+                    >
+                      <span>2GIS</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
               </div>
 
               {/* Связка с профилем клиента в CRM */}

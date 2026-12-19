@@ -22,6 +22,7 @@ export async function updateLeadMainData(leadId: string, rawJson: string) {
       source?: string;
       comment?: string;
       address?: string;
+      twoGisUrl?: string | null;
       appointmentDate?: string | null;
       deadline?: string | null;
       manager?: string | null;
@@ -46,6 +47,7 @@ export async function updateLeadMainData(leadId: string, rawJson: string) {
         ...(data.source   !== undefined && { source:  data.source }),
         ...(data.comment  !== undefined && { comment: data.comment }),
         ...(data.address  !== undefined && { address: data.address }),
+        ...(data.twoGisUrl !== undefined && { twoGisUrl: data.twoGisUrl }),
         ...(data.calcDetails !== undefined && { calcDetails: data.calcDetails }),
         ...(data.appointmentDate !== undefined && {
           appointmentDate: data.appointmentDate ? new Date(data.appointmentDate) : null,

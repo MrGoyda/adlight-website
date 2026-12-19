@@ -208,18 +208,22 @@ function TaskCardComponent({
                 <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-70" />
               </a>
 
-              {task.lead.address && (
+              {(task.lead.twoGisUrl || task.lead.address) && (
                 <a
-                  href={`https://2gis.kz/astana/search/${encodeURIComponent(task.lead.address)}`}
+                  href={
+                    task.lead.twoGisUrl
+                      ? task.lead.twoGisUrl
+                      : `https://2gis.kz/astana/search/${encodeURIComponent(task.lead.address || "")}`
+                  }
                   target="_blank"
                   rel="noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  title="Открыть адрес в 2GIS"
+                  title={task.lead.twoGisUrl ? "Открыть маршрут в 2GIS" : "Найти адрес в 2GIS"}
                   className="inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-orange-600 font-medium truncate max-w-[190px] transition-colors"
                 >
                   <span>•</span>
                   <MapPin className="w-2.5 h-2.5 shrink-0" />
-                  <span className="truncate">{task.lead.address}</span>
+                  <span className="truncate">{task.lead.address || "Маршрут 2GIS"}</span>
                 </a>
               )}
             </div>

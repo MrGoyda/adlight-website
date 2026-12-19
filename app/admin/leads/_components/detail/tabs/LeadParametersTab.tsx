@@ -46,6 +46,8 @@ interface LeadParametersTabProps {
   setPhone: (val: string) => void;
   address: string;
   setAddress: (val: string) => void;
+  twoGisUrl?: string;
+  setTwoGisUrl?: (val: string) => void;
   appDate: string;
   setAppDate: (val: string) => void;
   deadline: string;
@@ -95,6 +97,8 @@ export default function LeadParametersTab({
   setPhone,
   address,
   setAddress,
+  twoGisUrl = "",
+  setTwoGisUrl,
   appDate,
   setAppDate,
   deadline,
@@ -354,9 +358,13 @@ export default function LeadParametersTab({
         <div>
           <label className="block text-[10px] text-slate-500 font-bold mb-1 flex items-center justify-between">
             <span>Адрес монтажа / Объект</span>
-            {address && (
+            {(twoGisUrl || address) && (
               <a
-                href={`https://2gis.kz/astana/search/${encodeURIComponent(address)}`}
+                href={
+                  twoGisUrl
+                    ? twoGisUrl
+                    : `https://2gis.kz/astana/search/${encodeURIComponent(address)}`
+                }
                 target="_blank"
                 rel="noreferrer"
                 className="text-orange-600 hover:text-orange-700 flex items-center gap-0.5 text-[10px] font-bold"
@@ -377,6 +385,22 @@ export default function LeadParametersTab({
             />
             <MapPin className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           </div>
+
+          {setTwoGisUrl && (
+            <div className="mt-2">
+              <label className="block text-[10px] text-slate-500 font-bold mb-1">
+                Ссылка на 2GIS (точный маршрут)
+              </label>
+              <input
+                type="url"
+                value={twoGisUrl}
+                onChange={(e) => setTwoGisUrl(e.target.value)}
+                onBlur={() => onAutoSave?.({ twoGisUrl })}
+                placeholder="https://go.2gis.com/... или https://2gis.kz/..."
+                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-700 font-medium focus:border-orange-500 outline-none text-base sm:text-xs shadow-2xs transition"
+              />
+            </div>
+          )}
         </div>
       </div>
 

@@ -39,6 +39,7 @@ export interface Lead {
   comment: string | null;
   source?: string | null;
   address: string | null;
+  twoGisUrl?: string | null;
   manager: string | null;
   message: string | null;
   calcDetails: string | null;

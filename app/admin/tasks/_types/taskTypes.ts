@@ -48,6 +48,7 @@ export interface CrmTaskItem {
     name: string;
     phone: string;
     address?: string | null;
+    twoGisUrl?: string | null;
     appointmentDate?: string | null;
     deadline?: string | null;
   } | null;

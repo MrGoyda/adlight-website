@@ -105,6 +105,7 @@ model Lead {
   comment         String?         // Заметки менеджера / примечания
   source          String?         // Источник ("Сайт (Квиз)", "WhatsApp", "Вручную" и т.д.)
   address         String?         // Адрес замера / монтажа
+  twoGisUrl       String?         // Ссылка на 2GIS-карту / маршрут объекта
   appointmentDate DateTime?       // Дата замера
   deadline        DateTime?       // Срок сдачи проекта
   managerId       String?         // Ответственный менеджер из UserProfile

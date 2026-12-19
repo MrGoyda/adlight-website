@@ -44,6 +44,7 @@ export function useLeadDetailState({ lead, onUpdateLead, onClose, clients = [], 
   const [name, setName] = useState(lead.name || "");
   const [phone, setPhone] = useState(lead.phone || "");
   const [address, setAddress] = useState(lead.address || "");
+  const [twoGisUrl, setTwoGisUrl] = useState(lead.twoGisUrl || "");
   const [comment, setComment] = useState(lead.comment || "");
   const [manager, setManager] = useState<string>(lead.manager || "");
 
@@ -107,6 +108,7 @@ export function useLeadDetailState({ lead, onUpdateLead, onClose, clients = [], 
     setName(lead.name || "");
     setPhone(lead.phone || "");
     setAddress(lead.address || "");
+    setTwoGisUrl(lead.twoGisUrl || "");
     setComment(lead.comment || "");
     setManager(lead.manager || "");
     setAppDate(lead.appointmentDate ? new Date(lead.appointmentDate).toISOString().slice(0, 16) : "");
@@ -139,6 +141,7 @@ export function useLeadDetailState({ lead, onUpdateLead, onClose, clients = [], 
     const targetName = overrides?.name !== undefined ? overrides.name : name;
     const targetPhone = overrides?.phone !== undefined ? overrides.phone : phone;
     const targetAddress = overrides?.address !== undefined ? overrides.address : address;
+    const targetTwoGisUrl = overrides?.twoGisUrl !== undefined ? overrides.twoGisUrl : twoGisUrl;
     const targetComment = overrides?.comment !== undefined ? overrides.comment : comment;
     const targetManager = overrides?.manager !== undefined ? overrides.manager : manager;
     const targetAppDate = overrides?.appDate !== undefined ? overrides.appDate : appDate;
@@ -163,6 +166,7 @@ export function useLeadDetailState({ lead, onUpdateLead, onClose, clients = [], 
       name: (targetName || "").trim(),
       phone: (targetPhone || "").trim(),
       address: (targetAddress || "").trim() || null,
+      twoGisUrl: (targetTwoGisUrl || "").trim() || null,
       comment: (targetComment || "").trim() || null,
       manager: targetManager || null,
       rating: targetRating,
@@ -192,6 +196,7 @@ export function useLeadDetailState({ lead, onUpdateLead, onClose, clients = [], 
         if (overrides?.name !== undefined) setName(overrides.name || "");
         if (overrides?.phone !== undefined) setPhone(overrides.phone || "");
         if (overrides?.address !== undefined) setAddress(overrides.address || "");
+        if (overrides?.twoGisUrl !== undefined) setTwoGisUrl(overrides.twoGisUrl || "");
 
         if (onUpdateLead) {
           onUpdateLead({
@@ -426,6 +431,8 @@ export function useLeadDetailState({ lead, onUpdateLead, onClose, clients = [], 
     setPhone,
     address,
     setAddress,
+    twoGisUrl,
+    setTwoGisUrl,
     appDate,
     setAppDate,
     deadline,

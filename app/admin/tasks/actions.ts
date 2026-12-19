@@ -70,6 +70,7 @@ export async function getTasksInitialData() {
               name: true,
               phone: true,
               address: true,
+              twoGisUrl: true,
               appointmentDate: true,
               deadline: true,
             },
@@ -781,7 +782,7 @@ export async function sendDailyTasksDigestToTelegram(): Promise<TaskActionResult
       orderBy: [{ priority: "asc" }, { dueDate: "asc" }],
       take: 25,
       include: {
-        lead: { select: { name: true, address: true } },
+        lead: { select: { name: true, address: true, twoGisUrl: true } },
         assigneeUser: { select: { name: true } },
       },
     });
