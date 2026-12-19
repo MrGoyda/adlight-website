@@ -155,10 +155,16 @@ export function useLeadDetailState({ lead, onUpdateLead, onClose, clients = [], 
     const targetChecklist = overrides?.checklist !== undefined ? overrides.checklist : checklist;
     const targetCancellationReason = overrides?.cancellationReason !== undefined ? overrides.cancellationReason : cancellationReason;
 
+    const parsedOriginalText =
+      lead.calcDetails && typeof lead.calcDetails === "string" && !lead.calcDetails.trim().startsWith("{")
+        ? lead.calcDetails
+        : parsedMeta.rawCalcDetails || lead.message || null;
+
     const calcDetailsPayload = JSON.stringify({
       techSpec: targetTechSpec,
       checklist: targetChecklist,
       cancellationReason: targetCancellationReason,
+      rawCalcDetails: parsedOriginalText,
       originalMessage: lead.message,
     });
 

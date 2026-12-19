@@ -1064,27 +1064,31 @@ export async function executeCrmTool(
           },
         });
 
+        const photosSentForCases: string[] = [];
         if (sendPhotos && cases.length > 0) {
-          const target = cases[0];
-          const urls =
-            target.gallery.length > 0
-              ? target.gallery
-              : target.coverImage
-                ? [target.coverImage]
-                : [];
-          if (urls.length > 0) {
-            await sendTelegramMediaGroup(
-              ctx.botToken,
-              ctx.chatId,
-              urls,
-              `📸 Фото кейса <b>${target.title}</b>`,
-              { threadId: ctx.threadId }
-            );
+          for (const target of cases.slice(0, 3)) {
+            const urls =
+              target.gallery.length > 0
+                ? target.gallery.slice(0, 4)
+                : target.coverImage
+                  ? [target.coverImage]
+                  : [];
+            if (urls.length > 0) {
+              const sent = await sendTelegramMediaGroup(
+                ctx.botToken,
+                ctx.chatId,
+                urls,
+                `📸 Фото кейса <b>${target.title}</b>${target.priceLabel ? ` — ${target.priceLabel}` : ""}`,
+                { threadId: ctx.threadId }
+              );
+              if (sent) photosSentForCases.push(target.title);
+            }
           }
         }
 
         return {
           count: cases.length,
+          photosSentForCases,
           cases: cases.map((c) => ({
             id: c.id,
             title: c.title,

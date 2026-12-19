@@ -4,7 +4,7 @@ import { CRM_TOOLS, executeCrmTool, type ToolContext } from "./tools";
 const INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
 const DEFAULT_PRIMARY_MODEL = "gemini-3.5-flash-lite";
 const FALLBACK_MODEL = "gemini-4-hydrogen";
-const MAX_TOOL_ITERATIONS = 5;
+const MAX_TOOL_ITERATIONS = 8;
 
 interface InteractionStep {
   type?: string;
@@ -46,7 +46,7 @@ function buildSystemInstruction(ctx: ToolContext): string {
     "4. Если сотрудник прислал голосовое или текстовый отчёт с замера/цеха/монтажа: сначала найди нужный заказ (search_leads) или задачу (get_tasks), затем запиши размеры/детали/ссылку на 2GIS в update_lead_details (twoGisUrl), добавь заметку в add_lead_note или создай/обнови задачу цеха (create_task с subtasks, update_task_status, toggle_subtask). Если клиент новый — создай заявку через create_lead.",
     "5. Если у заказа есть twoGisUrl и сотрудник спрашивает адрес/маршрут — обязательно отдавай кликабельную ссылку 2GIS (<a href=\"...\">Открыть маршрут в 2GIS</a>).",
     "6. Для задач цеха подбирай точный stage: MEASUREMENT (замер), SUPPLY (закуп), PRODUCTION (раскрой/фрезеровка/лазер), ASSEMBLY (сборка букв/диодов), INSTALLATION (монтаж), HANDOVER (сдача), GENERAL (общие). Если назван исполнитель — проверь get_team_members.",
-    "6. Отвечай на русском языке, кратко и структурированно (что распознано, к какому заказу/задаче привязано, ссылка на CRM), используя HTML-теги Telegram (<b>, <i>, <code>, <a href=\"...\">). Не используй Markdown (** или #).",
+    "6. Отвечай на русском языке, кратко и структурированно (что распознано, к какому заказу/задаче привязано, ссылка на CRM), используя HTML-теги Telegram (<b>, <i>, <code>, <a href=\"...\">). Не используй Markdown (** или #). Указывай только реально отправленные фото и реальные данные из инструментов.",
     "7. Если найдено несколько похожих заказов — выведи короткий список и уточни, какой именно нужен.",
   ].join("\n");
 }
@@ -189,7 +189,35 @@ export async function runTelegramAssistant(
     }
   }
 
-  const finalText = extractModelText(current);
+  // Если модель всё ещё в requires_action после MAX_TOOL_ITERATIONS — просим финальный текст без инструментов
+  if (current.status === "requires_action" && current.id) {
+    current = await callWithFallback(apiKey, {
+      system_instruction: buildSystemInstruction(ctx),
+      previous_interaction_id: current.id,
+      input: "Дай пользователю чёткий и полезный итоговый ответ на основе уже собранных данных.",
+    });
+    if (current.id) {
+      setLastInteractionId(ctx.chatId, ctx.threadId, current.id);
+    }
+  }
+
+  let finalText = extractModelText(current);
+
+  // Фоллбэк: если модель вернула пустой текст (например, после голосового + tool_call),
+  // делаем один лёгкий запрос на завершение ответа по previous_interaction_id
+  if (!finalText && current.id) {
+    console.warn("[Gemini Interactions] Empty text, retrying final summary. Status:", current.status);
+    const retry = await callWithFallback(apiKey, {
+      system_instruction: buildSystemInstruction(ctx),
+      previous_interaction_id: current.id,
+      input: "Сформулируй краткий текстовый ответ для пользователя по результатам выполненного запроса.",
+    });
+    if (retry.id) {
+      setLastInteractionId(ctx.chatId, ctx.threadId, retry.id);
+    }
+    finalText = extractModelText(retry);
+  }
+
   return (
     finalText ||
     "Готово, но модель не вернула текстовый ответ. Попробуйте переформулировать запрос."
