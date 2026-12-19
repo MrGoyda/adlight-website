@@ -2,8 +2,8 @@ import { getThreadSession, setLastInteractionId } from "./context";
 import { CRM_TOOLS, executeCrmTool, type ToolContext } from "./tools";
 
 const INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
-const DEFAULT_PRIMARY_MODEL = "gemini-4-hydrogen";
-const FALLBACK_MODEL = "gemini-3.5-flash-lite";
+const DEFAULT_PRIMARY_MODEL = "gemini-3.5-flash-lite";
+const FALLBACK_MODEL = "gemini-4-hydrogen";
 const MAX_TOOL_ITERATIONS = 5;
 
 interface InteractionStep {

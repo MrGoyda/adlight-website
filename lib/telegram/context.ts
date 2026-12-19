@@ -9,11 +9,13 @@ export interface UploadedPhotoRef {
 
 interface ThreadSession {
   lastInteractionId?: string;
+  turnCount: number;
   updatedAt: number;
   recentPhotos: UploadedPhotoRef[];
 }
 
-const SESSION_TTL_MS = 1000 * 60 * 60 * 2; // 2 часа
+const SESSION_TTL_MS = 1000 * 60 * 20; // 20 минут — чтобы не копить дорогой контекст
+const MAX_INTERACTION_TURNS = 6;
 const UPDATE_DEDUP_TTL_MS = 1000 * 60 * 5; // 5 минут
 
 const threadSessions = new Map<string, ThreadSession>();
@@ -49,7 +51,7 @@ export function getThreadSession(chatId: string | number, threadId?: number): Th
     return existing;
   }
 
-  const fresh: ThreadSession = { updatedAt: now, recentPhotos: [] };
+  const fresh: ThreadSession = { updatedAt: now, turnCount: 0, recentPhotos: [] };
   threadSessions.set(key, fresh);
   return fresh;
 }
@@ -60,7 +62,14 @@ export function setLastInteractionId(
   interactionId: string
 ): void {
   const session = getThreadSession(chatId, threadId);
-  session.lastInteractionId = interactionId;
+  session.turnCount += 1;
+  if (session.turnCount >= MAX_INTERACTION_TURNS) {
+    // Сбрасываем цепочку после 6 ходов, чтобы не раздувать входные токены
+    session.lastInteractionId = undefined;
+    session.turnCount = 0;
+  } else {
+    session.lastInteractionId = interactionId;
+  }
   session.updatedAt = Date.now();
 }
 

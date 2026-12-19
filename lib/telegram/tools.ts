@@ -849,7 +849,18 @@ export async function executeCrmTool(
         return {
           count: cases.length,
           cases: cases.map((c) => ({
-            ...c,
+            id: c.id,
+            title: c.title,
+            slug: c.slug,
+            date: c.date,
+            completionTime: c.completionTime,
+            priceLabel: c.priceLabel,
+            priceExact: c.priceExact,
+            categories: c.categories,
+            description: c.description,
+            location: c.location,
+            techSpecs: c.techSpecs,
+            photosCount: c.gallery.length,
             url: `https://adlight.kz/portfolio/${c.slug}`,
           })),
         };
@@ -936,7 +947,7 @@ export async function executeCrmTool(
           .replace(/&amp;/g, "&")
           .replace(/\s+/g, " ")
           .trim()
-          .slice(0, 7500);
+          .slice(0, 3500);
 
         return {
           url: targetUrl,
