@@ -39,7 +39,7 @@ export default async function LeadsPage({
             createdAt: true,
           },
           orderBy: { createdAt: "desc" },
-          take: 5,
+          take: 30,
         },
         activities: {
           select: {
@@ -50,7 +50,7 @@ export default async function LeadsPage({
             type: true,
           },
           orderBy: { createdAt: "desc" },
-          take: 5,
+          take: 20,
         },
         estimate: {
           include: {

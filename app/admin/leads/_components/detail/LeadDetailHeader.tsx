@@ -11,6 +11,7 @@ import {
   User, 
   AlertCircle, 
   Loader2,
+  MapPin,
   Phone,
   Maximize2
 } from "lucide-react";
@@ -172,6 +173,24 @@ export default function LeadDetailHeader({
       <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
         
         {/* Прямой звонок по телефону */}
+        {(lead.twoGisUrl || lead.address) && (
+          <a
+            href={
+              lead.twoGisUrl
+                ? lead.twoGisUrl
+                : `https://2gis.kz/astana/search/${encodeURIComponent(lead.address || "")}`
+            }
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => triggerHaptic("light")}
+            className="flex items-center gap-1 p-2 sm:px-2.5 sm:py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 font-extrabold text-xs transition cursor-pointer border border-orange-200/70 active:scale-95 shadow-2xs"
+            title={lead.twoGisUrl ? "Открыть точный маршрут в 2GIS" : `Найти в 2GIS: ${lead.address}`}
+          >
+            <MapPin className="w-3.5 h-3.5" />
+            <span className="hidden xl:inline">2GIS</span>
+          </a>
+        )}
+
         {cleanPhone && (
           <a
             href={`tel:${cleanPhone}`}
