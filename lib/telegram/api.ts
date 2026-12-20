@@ -91,6 +91,70 @@ export async function sendTelegramMessage(
   return allOk;
 }
 
+async function sendPhotoOrDocumentBuffer(
+  botToken: string,
+  chatId: string | number,
+  fileUrl: string,
+  caption?: string,
+  options: SendMessageOptions = {}
+): Promise<boolean> {
+  try {
+    const fileRes = await fetch(fileUrl);
+    if (!fileRes.ok) {
+      console.error("[Telegram API] Failed to fetch media buffer:", fileRes.status, fileUrl);
+      return false;
+    }
+    const contentType = fileRes.headers.get("content-type") || "image/jpeg";
+    const ext = contentType.includes("png")
+      ? "png"
+      : contentType.includes("webp")
+        ? "webp"
+        : "jpg";
+    const buffer = await fileRes.arrayBuffer();
+    const blob = new Blob([buffer], { type: contentType });
+
+    const buildForm = (fieldName: "photo" | "document") => {
+      const form = new FormData();
+      form.append("chat_id", String(chatId));
+      form.append(fieldName, blob, `file.${ext}`);
+      if (caption) {
+        form.append("caption", caption.slice(0, 1000));
+        form.append("parse_mode", "HTML");
+      }
+      if (options.threadId) {
+        form.append("message_thread_id", String(options.threadId));
+      }
+      if (options.replyToMessageId) {
+        form.append("reply_to_message_id", String(options.replyToMessageId));
+      }
+      return form;
+    };
+
+    // 1. Пробуем отправить как photo через multipart/form-data
+    const photoRes = await fetch(`https://api.telegram.org/bot${botToken}/sendPhoto`, {
+      method: "POST",
+      body: buildForm("photo"),
+    });
+    if (photoRes.ok) return true;
+
+    const photoErr = await photoRes.text();
+    console.warn("[Telegram API] sendPhoto buffer failed, falling back to sendDocument:", photoErr);
+
+    // 2. Fallback на sendDocument (спасает для длинных вертикальных/широких макетов)
+    const docRes = await fetch(`https://api.telegram.org/bot${botToken}/sendDocument`, {
+      method: "POST",
+      body: buildForm("document"),
+    });
+    if (!docRes.ok) {
+      console.error("[Telegram API] sendDocument failed:", await docRes.text());
+    }
+    return docRes.ok;
+  } catch (err) {
+    console.error("[Telegram API] sendPhotoOrDocumentBuffer error:", err);
+    return false;
+  }
+}
+
 export async function sendTelegramPhoto(
   botToken: string,
   chatId: string | number,
@@ -113,10 +177,13 @@ export async function sendTelegramPhoto(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    return res.ok;
+    if (res.ok) return true;
+
+    console.warn("[Telegram API] sendPhoto by URL failed, retrying via buffer:", await res.text());
+    return sendPhotoOrDocumentBuffer(botToken, chatId, photoUrl, caption, options);
   } catch (err) {
     console.error("[Telegram API] sendPhoto failed:", err);
-    return false;
+    return sendPhotoOrDocumentBuffer(botToken, chatId, photoUrl, caption, options);
   }
 }
 
@@ -152,10 +219,35 @@ export async function sendTelegramMediaGroup(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    return res.ok;
+    if (res.ok) return true;
+
+    console.warn("[Telegram API] sendMediaGroup by URL failed, sending individually via buffer:", await res.text());
+    let anySent = false;
+    for (let i = 0; i < validUrls.length; i++) {
+      const ok = await sendPhotoOrDocumentBuffer(
+        botToken,
+        chatId,
+        validUrls[i],
+        i === 0 ? caption : undefined,
+        options
+      );
+      if (ok) anySent = true;
+    }
+    return anySent;
   } catch (err) {
     console.error("[Telegram API] sendMediaGroup failed:", err);
-    return false;
+    let anySent = false;
+    for (let i = 0; i < validUrls.length; i++) {
+      const ok = await sendPhotoOrDocumentBuffer(
+        botToken,
+        chatId,
+        validUrls[i],
+        i === 0 ? caption : undefined,
+        options
+      );
+      if (ok) anySent = true;
+    }
+    return anySent;
   }
 }
 
