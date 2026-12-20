@@ -9,7 +9,11 @@ import {
   TaskStatus,
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { calculateSignEstimate, type SignLetterType } from "@/lib/estimates/calculateSignEstimate";
+import {
+  calculateSignEstimate,
+  type SignEstimatePreset,
+  type SignLetterType,
+} from "@/lib/estimates/calculateSignEstimate";
 import { sendTelegramMediaGroup } from "./api";
 import { getRecentPhotos, isFinanceAuthorizedUser } from "./context";
 
@@ -385,6 +389,19 @@ export const CRM_TOOLS: GeminiToolDefinition[] = [
     parameters: {
       type: "object",
       properties: {
+        preset: {
+          type: "string",
+          enum: [
+            "standard_pvc",
+            "aluminum_pro",
+            "full_acrylic",
+            "back_lit",
+            "non_lit",
+            "lightbox",
+          ],
+          description:
+            "Преднастройка конструкции: standard_pvc (ПВХ борт + Arton + акрил 3мм + ПВХ 8мм + рельсы), aluminum_pro, full_acrylic, back_lit, non_lit, lightbox",
+        },
         signType: {
           type: "string",
           enum: ["volume_letters", "lightbox"],
@@ -1040,6 +1057,10 @@ export async function executeCrmTool(
 
       case "calculate_sign_estimate": {
         const result = await calculateSignEstimate({
+          preset:
+            typeof args.preset === "string"
+              ? (args.preset as SignEstimatePreset)
+              : undefined,
           signType:
             args.signType === "lightbox" ? "lightbox" : "volume_letters",
           letterType:
