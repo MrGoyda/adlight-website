@@ -172,9 +172,17 @@ export const CRM_TOOLS: GeminiToolDefinition[] = [
           type: "string",
           description: "Фильтр по конкретному проекту",
         },
+        query: {
+          type: "string",
+          description: "Поиск по названию задачи, описанию, проекту или клиенту",
+        },
+        offset: {
+          type: "integer",
+          description: "Смещение для пагинации (по умолчанию 0)",
+        },
         limit: {
           type: "integer",
-          description: "Количество задач (по умолчанию 10)",
+          description: "Количество задач (по умолчанию 15, максимум 50)",
         },
       },
     },
@@ -1218,30 +1226,54 @@ export async function executeCrmTool(
           typeof args.assignee === "string" ? (args.assignee as PartnerName) : undefined;
         const leadId = typeof args.leadId === "string" ? args.leadId : undefined;
         const projectId = typeof args.projectId === "string" ? args.projectId : undefined;
-        const limit = Math.min(Math.max(Number(args.limit) || 10, 1), 25);
+        const query = typeof args.query === "string" ? args.query.trim() : "";
+        const offset = Math.max(Number(args.offset) || 0, 0);
+        const limit = Math.min(Math.max(Number(args.limit) || 15, 1), 50);
 
-        const tasks = await prisma.crmTask.findMany({
-          where: {
-            ...(status ? { status } : { status: { in: [TaskStatus.TODO, TaskStatus.IN_PROGRESS] } }),
-            ...(stage ? { stage } : {}),
-            ...(assignee ? { assignee } : {}),
-            ...(leadId ? { leadId } : {}),
-            ...(projectId ? { projectId } : {}),
-          },
-          take: limit,
-          orderBy: [{ priority: "asc" }, { dueDate: "asc" }, { createdAt: "desc" }],
-          include: {
-            lead: { select: { id: true, name: true, address: true, twoGisUrl: true } },
-            project: { select: { id: true, title: true } },
-            assigneeUser: { select: { id: true, name: true, role: true } },
-            subtasks: {
-              orderBy: { order: "asc" },
-              select: { id: true, title: true, isCompleted: true },
+        const where: Record<string, unknown> = {
+          ...(status ? { status } : { status: { in: [TaskStatus.TODO, TaskStatus.IN_PROGRESS] } }),
+          ...(stage ? { stage } : {}),
+          ...(assignee ? { assignee } : {}),
+          ...(leadId ? { leadId } : {}),
+          ...(projectId ? { projectId } : {}),
+          ...(query
+            ? {
+                OR: [
+                  { title: { contains: query, mode: "insensitive" } },
+                  { description: { contains: query, mode: "insensitive" } },
+                  { project: { title: { contains: query, mode: "insensitive" } } },
+                  { lead: { name: { contains: query, mode: "insensitive" } } },
+                ],
+              }
+            : {}),
+        };
+
+        const [totalMatching, tasks] = await Promise.all([
+          prisma.crmTask.count({ where }),
+          prisma.crmTask.findMany({
+            where,
+            skip: offset,
+            take: limit,
+            orderBy: [{ priority: "asc" }, { dueDate: "asc" }, { createdAt: "desc" }],
+            include: {
+              lead: { select: { id: true, name: true, address: true, twoGisUrl: true } },
+              project: { select: { id: true, title: true } },
+              assigneeUser: { select: { id: true, name: true, role: true } },
+              subtasks: {
+                orderBy: { order: "asc" },
+                select: { id: true, title: true, isCompleted: true },
+              },
             },
-          },
-        });
+          }),
+        ]);
 
-        return { count: tasks.length, tasks };
+        return {
+          count: tasks.length,
+          totalMatching,
+          offset,
+          hasMore: offset + tasks.length < totalMatching,
+          tasks,
+        };
       }
 
       case "create_lead": {
