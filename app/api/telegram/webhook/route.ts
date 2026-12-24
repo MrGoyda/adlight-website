@@ -12,7 +12,7 @@ import {
 import {
   isAuthorizedChat,
   isDuplicateUpdate,
-  isFinanceAuthorizedUser,
+  isFinanceAllowedContext,
   pushRecentPhoto,
   resetThreadSession,
   shouldBotRespondInGroup,
@@ -193,6 +193,11 @@ export async function POST(req: Request) {
 
     // Команда /id доступна до проверки TELEGRAM_CHAT_ID, чтобы легко узнать ID новой группы и веток
     if (lowerText === "/id") {
+      const financeAllowed = isFinanceAllowedContext({
+        chatType: message.chat.type,
+        threadId,
+        userId,
+      });
       await sendTelegramMessage(
         botToken,
         chatId,
@@ -202,6 +207,7 @@ export async function POST(req: Request) {
           `• <code>threadId</code>: <code>${threadId ?? "нет (основной чат)"}</code>`,
           `• <code>userId</code>: <code>${userId ?? "неизвестно"}</code>`,
           `• <code>chatType</code>: <code>${message.chat.type || "unknown"}</code>`,
+          `• Финансы и цены: ${financeAllowed ? "💰 разрешены (коммерческая ветка)" : "🔒 скрыты по умолчанию"}`,
         ].join("\n"),
         { threadId, replyToMessageId: message.message_id }
       );
@@ -298,11 +304,11 @@ export async function POST(req: Request) {
     }
 
     if (lowerText === "/kassa" || lowerText === "/finance" || lowerText === "касса" || lowerText === "💼 касса") {
-      if (!isFinanceAuthorizedUser(userId)) {
+      if (!isFinanceAllowedContext({ chatType: message.chat.type, threadId, userId })) {
         await sendTelegramMessage(
           botToken,
           chatId,
-          "🔒 Доступ к финансовой сводке ограничен.",
+          "🔒 Финансовая сводка скрыта в этой ветке. Используйте коммерческую ветку или личный чат.",
           { threadId, replyToMessageId: message.message_id }
         );
         return NextResponse.json({ ok: true });
@@ -381,6 +387,7 @@ export async function POST(req: Request) {
     const toolCtx = {
       botToken,
       chatId,
+      chatType: message.chat.type,
       threadId,
       userId,
       authorName,

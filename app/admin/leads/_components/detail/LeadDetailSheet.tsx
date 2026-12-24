@@ -237,6 +237,8 @@ function LeadDetailSheetContent({
                   techSpec={state.techSpec}
                   setTechSpec={state.setTechSpec}
                   onAutoSave={state.autoSaveLead}
+                  files={state.files}
+                  onOpenFile={(f) => state.setViewerFile(f)}
                 />
               )}
 
@@ -396,6 +398,8 @@ function LeadDetailSheetContent({
                   techSpec={state.techSpec}
                   setTechSpec={state.setTechSpec}
                   onAutoSave={state.autoSaveLead}
+                  files={state.files}
+                  onOpenFile={(f) => state.setViewerFile(f)}
                 />
               </div>
 

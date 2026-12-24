@@ -13,6 +13,13 @@ export default async function ProjectsPage() {
             name: true,
           },
         },
+        client: {
+          select: {
+            id: true,
+            name: true,
+            phone: true,
+          },
+        },
         leads: {
           include: {
             files: true,
@@ -24,6 +31,12 @@ export default async function ProjectsPage() {
           },
         },
         files: true,
+        tasks: {
+          select: {
+            id: true,
+            status: true,
+          },
+        },
       },
       orderBy: { createdAt: "desc" },
     }),
@@ -39,8 +52,8 @@ export default async function ProjectsPage() {
 
   return (
     <div className="w-full space-y-6">
-      <ProjectsDashboard 
-        initialProjects={JSON.parse(JSON.stringify(projects))} 
+      <ProjectsDashboard
+        initialProjects={JSON.parse(JSON.stringify(projects))}
         companies={JSON.parse(JSON.stringify(companies))}
       />
     </div>

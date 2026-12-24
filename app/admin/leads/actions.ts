@@ -7,6 +7,7 @@ import { sendMetaConversionEvent, sendYandexConversionEvent } from "@/lib/analyt
 import { normalizePhone } from "@/lib/phoneUtils";
 import { generateLeadPipelineTasks } from "@/app/admin/tasks/actions";
 import { requireActiveUser, requireUserWithRole } from "@/lib/currentUser";
+import { ensureProjectForLead } from "@/lib/projects/ensureProjectForLead";
 
 export async function updateLeadStatus(
   leadId: string, 
@@ -30,9 +31,20 @@ export async function updateLeadStatus(
     } catch (pipelineErr) {
       console.error("Auto pipeline tasks error:", pipelineErr);
     }
+
+    // Автоматическое создание Проекта при переводе заявки в производство
+    if (status === LeadStatus.PROCESSED) {
+      try {
+        await ensureProjectForLead(leadId);
+      } catch (projectErr) {
+        console.error("Auto project creation error:", projectErr);
+      }
+    }
     
     revalidatePath("/admin/leads");
+    revalidatePath(`/admin/leads/${leadId}`);
     revalidatePath("/admin/tasks");
+    revalidatePath("/admin/projects");
     return { success: true };
   } catch (error) {
     console.error("Failed to update lead status:", error);
@@ -349,8 +361,18 @@ export async function updateLeadDetails(
       data: updateData,
     });
 
+    if (data.status === LeadStatus.PROCESSED) {
+      try {
+        await ensureProjectForLead(leadId);
+      } catch (projectErr) {
+        console.error("Auto project creation error in updateLeadDetails:", projectErr);
+      }
+    }
+
     revalidatePath("/admin/leads");
+    revalidatePath(`/admin/leads/${leadId}`);
     revalidatePath("/admin/clients");
+    revalidatePath("/admin/projects");
     return { success: true };
   } catch (error) {
     console.error("Failed to update lead details:", error);
@@ -762,6 +784,29 @@ export async function convertLeadToProjectAndCompany(
   } catch (error: any) {
     console.error("Failed to convert lead to project and company:", error);
     return { success: false as const, error: error.message || "Не удалось конвертировать лид в проект" };
+  }
+}
+
+/**
+ * Создать Проект для заявки в 1 клик (без обязательной привязки к B2B-компании)
+ */
+export async function createProjectFromLead(leadId: string, customTitle?: string) {
+  try {
+    const user = await requireActiveUser();
+    const res = await ensureProjectForLead(leadId, {
+      title: customTitle,
+      author: user.name || "Менеджер",
+    });
+
+    revalidatePath("/admin/leads");
+    revalidatePath(`/admin/leads/${leadId}`);
+    revalidatePath("/admin/projects");
+    revalidatePath(`/admin/projects/${res.projectId}`);
+
+    return { success: true as const, projectId: res.projectId, title: res.title, created: res.created };
+  } catch (error: any) {
+    console.error("Failed to create project from lead:", error);
+    return { success: false as const, error: error.message || "Не удалось создать проект" };
   }
 }
 

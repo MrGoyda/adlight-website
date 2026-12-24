@@ -121,6 +121,30 @@ export function isFinanceAuthorizedUser(userId?: number): boolean {
 }
 
 /**
+ * Определяет, разрешён ли показ финансов (цен, авансов, кассы, смет) в текущем чате/ветке.
+ * По умолчанию в группе/супергруппе финансы СКРЫТЫ везде, кроме веток из TELEGRAM_COMMERCIAL_THREADS.
+ */
+export function isFinanceAllowedContext(params: {
+  chatType?: string;
+  threadId?: number;
+  userId?: number;
+}): boolean {
+  const isGroup = params.chatType === "group" || params.chatType === "supergroup";
+  if (isGroup) {
+    const commercialThreads = (process.env.TELEGRAM_COMMERCIAL_THREADS || "")
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
+
+    if (!params.threadId || !commercialThreads.includes(String(params.threadId))) {
+      return false;
+    }
+  }
+
+  return isFinanceAuthorizedUser(params.userId);
+}
+
+/**
  * Определяет, должен ли бот отвечать в супергруппе, чтобы не вмешиваться в обычную переписку.
  */
 export function shouldBotRespondInGroup(params: {

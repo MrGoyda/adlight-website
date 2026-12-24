@@ -20,6 +20,7 @@ export default async function ProjectPage({
           contacts: true,
         },
       },
+      client: true,
       leads: {
         include: {
           files: true,
@@ -31,10 +32,29 @@ export default async function ProjectPage({
           activities: {
             orderBy: { createdAt: "desc" },
           },
+          tasks: {
+            include: {
+              subtasks: {
+                orderBy: { order: "asc" },
+              },
+            },
+            orderBy: { createdAt: "desc" },
+          },
         },
         orderBy: { createdAt: "desc" },
       },
       files: {
+        orderBy: { createdAt: "desc" },
+      },
+      tasks: {
+        include: {
+          subtasks: {
+            orderBy: { order: "asc" },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      },
+      activities: {
         orderBy: { createdAt: "desc" },
       },
     },

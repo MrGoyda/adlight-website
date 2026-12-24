@@ -31,13 +31,19 @@ interface ProjectItem {
   company: {
     id: string;
     name: string;
-  };
+  } | null;
+  client?: {
+    id: string;
+    name: string;
+    phone: string;
+  } | null;
   leads: {
     id: string;
     files: any[];
     estimate: any | null;
   }[];
   files: any[];
+  tasks?: { id: string; status: string }[];
 }
 
 interface ProjectsDashboardProps {
@@ -60,7 +66,8 @@ export default function ProjectsDashboard({ initialProjects, companies }: Projec
 
   const filteredProjects = projects.filter((p) => {
     const term = searchTerm.toLowerCase();
-    const matchesSearch = p.title.toLowerCase().includes(term) || p.company.name.toLowerCase().includes(term);
+    const ownerName = (p.company?.name || p.client?.name || "").toLowerCase();
+    const matchesSearch = p.title.toLowerCase().includes(term) || ownerName.includes(term);
     const matchesStatus = statusFilter === "ALL" || p.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
@@ -122,7 +129,7 @@ export default function ProjectsDashboard({ initialProjects, companies }: Projec
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <span className="text-[10px] font-bold text-orange-500 uppercase tracking-widest flex items-center gap-1">
-                        <Building2 className="w-3 h-3" /> {project.company.name}
+                        <Building2 className="w-3 h-3" /> {project.company?.name || project.client?.name || "Личный проект"}
                       </span>
                       <h3 className="font-extrabold text-slate-900 text-base group-hover:text-purple-600 transition mt-0.5">
                         {project.title}

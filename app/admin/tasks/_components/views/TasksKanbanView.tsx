@@ -75,9 +75,11 @@ export default function TasksKanbanView({
     const map: Record<TaskStage, CrmTaskItem[]> = {
       MEASUREMENT: [],
       SUPPLY: [],
+      DESIGN: [],
       PRODUCTION: [],
       ASSEMBLY: [],
       INSTALLATION: [],
+      REPAIR: [],
       HANDOVER: [],
       GENERAL: [],
     };

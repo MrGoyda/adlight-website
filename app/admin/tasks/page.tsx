@@ -4,8 +4,8 @@ import TasksDashboard from "./_components/TasksDashboard";
 import TasksSkeleton from "./_components/TasksSkeleton";
 
 export const metadata = {
-  title: "Центр задач и планирования | ADLight CRM",
-  description: "Производственный цикл наружной рекламы, замеры, цех и финансы",
+  title: "Задачи цеха | ADLight CRM",
+  description: "Закуп, дизайн, замер, производство, монтаж и ремонт",
 };
 
 async function TasksContent() {
@@ -23,9 +23,7 @@ async function TasksContent() {
     <TasksDashboard
       tasks={res.data.tasks}
       leads={res.data.leads}
-      accounts={res.data.accounts}
-      categories={res.data.categories}
-      teamMembers={res.data.teamMembers}
+      projects={res.data.projects}
     />
   );
 }

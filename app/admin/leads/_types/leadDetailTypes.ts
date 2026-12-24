@@ -9,6 +9,13 @@ export interface LeadConstructionItem {
   heightMm?: number | null;
   letterHeightMm?: number | null;
   depthMm?: number | null;
+  faceMaterial?: string | null;
+  bodyMaterial?: string | null;
+  backMaterial?: string | null;
+  lightAndFrame?: string | null;
+  productionNotes?: string | null;
+  supplyNotes?: string | null;
+  sketchFileIds?: string[];
   mountingHeight?: string | null;
   facadeType?: string | null;
   powerSupply?: string | null;

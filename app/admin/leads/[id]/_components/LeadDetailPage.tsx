@@ -13,6 +13,7 @@ import {
   DollarSign,
   ExternalLink,
   FileText,
+  FolderKanban,
   Image as ImageIcon,
   Layers,
   MapPin,
@@ -35,7 +36,9 @@ import AutoResizeTextarea from "@/components/ui/AutoResizeTextarea";
 import { useLeadDetailState } from "../../_components/detail/useLeadDetailState";
 import { LeadFullDetails } from "../../_types/leadDetailTypes";
 import { triggerHaptic } from "@/lib/haptics";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { createProjectFromLead } from "../../actions";
 
 interface LeadDetailPageProps {
   lead: LeadFullDetails;
@@ -58,6 +61,27 @@ export default function LeadDetailPage({
   const [desktopTab, setDesktopTab] = useState<DesktopLeadTab>("overview");
   const [showEstimateModal, setShowEstimateModal] = useState(false);
   const [showConvertModal, setShowConvertModal] = useState(false);
+  const [isCreatingProject, setIsCreatingProject] = useState(false);
+
+  const handleOpenOrCreateProject = async () => {
+    triggerHaptic("light");
+    if (lead.project?.id || lead.projectId) {
+      router.push(`/admin/projects/${lead.project?.id || lead.projectId}`);
+      return;
+    }
+    setIsCreatingProject(true);
+    const res = await createProjectFromLead(lead.id);
+    setIsCreatingProject(false);
+    if ("error" in res && res.error) {
+      toast.error(res.error);
+      return;
+    }
+    if (res.projectId) {
+      triggerHaptic("success");
+      toast.success(res.created ? "Проект создан" : "Открываю проект");
+      router.push(`/admin/projects/${res.projectId}`);
+    }
+  };
 
   const state = useLeadDetailState({
     lead,
@@ -117,17 +141,34 @@ export default function LeadDetailPage({
             { label: lead.name || "Карточка сделки" },
           ]}
         />
-        <button
-          type="button"
-          onClick={() => {
-            triggerHaptic("light");
-            router.push("/admin/leads");
-          }}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition shadow-2xs cursor-pointer active:scale-95"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>К заявкам</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={isCreatingProject}
+            onClick={handleOpenOrCreateProject}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-50 border border-orange-200/70 hover:bg-orange-100 text-orange-700 text-xs font-extrabold transition shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50"
+          >
+            <FolderKanban className="w-3.5 h-3.5" />
+            <span>
+              {isCreatingProject
+                ? "Создание..."
+                : lead.project?.id || lead.projectId
+                  ? "Открыть проект"
+                  : "Создать проект"}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic("light");
+              router.push("/admin/leads");
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition shadow-2xs cursor-pointer active:scale-95"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>К заявкам</span>
+          </button>
+        </div>
       </div>
 
       {/* ── Основной контейнер карточки ── */}
@@ -207,6 +248,8 @@ export default function LeadDetailPage({
                 techSpec={state.techSpec}
                 setTechSpec={state.setTechSpec}
                 onAutoSave={state.autoSaveLead}
+                files={state.files}
+                onOpenFile={(f) => state.setViewerFile(f)}
               />
             )}
 
@@ -525,6 +568,8 @@ export default function LeadDetailPage({
                   techSpec={state.techSpec}
                   setTechSpec={state.setTechSpec}
                   onAutoSave={state.autoSaveLead}
+                  files={state.files}
+                  onOpenFile={(f) => state.setViewerFile(f)}
                 />
               </div>
             )}
