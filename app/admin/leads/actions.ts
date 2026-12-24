@@ -5,7 +5,6 @@ import { LeadStatus, TransactionType, PartnerName, UserRole } from "@prisma/clie
 import { revalidatePath } from "next/cache";
 import { sendMetaConversionEvent, sendYandexConversionEvent } from "@/lib/analytics";
 import { normalizePhone } from "@/lib/phoneUtils";
-import { generateLeadPipelineTasks } from "@/app/admin/tasks/actions";
 import { requireActiveUser, requireUserWithRole } from "@/lib/currentUser";
 import { ensureProjectForLead } from "@/lib/projects/ensureProjectForLead";
 
@@ -25,13 +24,6 @@ export async function updateLeadStatus(
       },
     });
 
-    // Запуск умного пайплайна авто-нарезки задач для производства
-    try {
-      await generateLeadPipelineTasks(leadId, status);
-    } catch (pipelineErr) {
-      console.error("Auto pipeline tasks error:", pipelineErr);
-    }
-
     // Автоматическое создание Проекта при переводе заявки в производство
     if (status === LeadStatus.PROCESSED) {
       try {
@@ -43,7 +35,6 @@ export async function updateLeadStatus(
     
     revalidatePath("/admin/leads");
     revalidatePath(`/admin/leads/${leadId}`);
-    revalidatePath("/admin/tasks");
     revalidatePath("/admin/projects");
     return { success: true };
   } catch (error) {
