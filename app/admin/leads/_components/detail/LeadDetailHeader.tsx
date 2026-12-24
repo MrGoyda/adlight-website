@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { 
   X, 
   ChevronDown, 
   Calculator, 
+  FolderKanban,
   Send, 
   Check, 
   Crown, 
@@ -23,6 +25,8 @@ import { CLIENT_RATINGS, getQuickWhatsAppTemplates } from "../../_data/leadDetai
 import { Lead } from "../../_types/leadTypes";
 import { LeadFullDetails } from "../../_types/leadDetailTypes";
 import { getWhatsAppUrl } from "@/lib/phoneUtils";
+import { toast } from "@/lib/toast";
+import { createProjectFromLead } from "../../actions";
 import CustomDropdown, { CustomDropdownOption } from "@/components/ui/CustomDropdown";
 
 interface LeadDetailHeaderProps {
@@ -50,8 +54,34 @@ export default function LeadDetailHeader({
   onOpenEstimate,
   onClose,
 }: LeadDetailHeaderProps) {
+  const router = useRouter();
   const [showWhatsAppMenu, setShowWhatsAppMenu] = useState(false);
   const [showRatingMenu, setShowRatingMenu] = useState(false);
+  const [isOpeningProject, setIsOpeningProject] = useState(false);
+
+  const projectId = (lead as LeadFullDetails).project?.id || (lead as LeadFullDetails).projectId;
+
+  const handleOpenOrCreateProject = async () => {
+    triggerHaptic("light");
+    if (projectId) {
+      router.push(`/admin/projects/${projectId}`);
+      onClose();
+      return;
+    }
+    setIsOpeningProject(true);
+    const res = await createProjectFromLead(lead.id);
+    setIsOpeningProject(false);
+    if ("error" in res && res.error) {
+      toast.error(res.error);
+      return;
+    }
+    if (res.projectId) {
+      triggerHaptic("success");
+      toast.success(res.created ? "Проект создан" : "Открываю проект");
+      router.push(`/admin/projects/${res.projectId}`);
+      onClose();
+    }
+  };
 
   const whatsappRef = useRef<HTMLDivElement>(null);
   const ratingRef = useRef<HTMLDivElement>(null);
@@ -247,6 +277,20 @@ export default function LeadDetailHeader({
             </div>
           )}
         </div>
+
+        {/* Кнопка Проекта */}
+        <button
+          type="button"
+          disabled={isOpeningProject}
+          onClick={handleOpenOrCreateProject}
+          className="flex items-center gap-1 p-2 sm:px-2.5 sm:py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-extrabold text-xs transition cursor-pointer shadow-xs active:scale-95"
+          title={projectId ? "Открыть проект заказа" : "Создать проект из этой заявки"}
+        >
+          <FolderKanban className="w-3.5 h-3.5 text-orange-400" />
+          <span className="hidden sm:inline">
+            {isOpeningProject ? "..." : projectId ? "Проект" : "+ Проект"}
+          </span>
+        </button>
 
         {/* Кнопка сметы */}
         <button
