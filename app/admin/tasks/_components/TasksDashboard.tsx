@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence } from "framer-motion";
+import { createClient } from "@/lib/supabase/client";
 import {
   Calendar,
   CheckCircle2,
@@ -72,6 +73,31 @@ export default function TasksDashboard({
   useEffect(() => {
     setTasks(initialTasks);
   }, [initialTasks]);
+
+  // Realtime-обновление при параллельной работе команды
+  const lastRefreshRef = useRef<number>(0);
+  useEffect(() => {
+    const supabase = createClient();
+    if (!supabase) return;
+
+    const safeRefresh = () => {
+      const now = Date.now();
+      if (now - lastRefreshRef.current > 1200) {
+        lastRefreshRef.current = now;
+        router.refresh();
+      }
+    };
+
+    const channel = supabase
+      .channel("tasks-live-sync")
+      .on("postgres_changes", { event: "*", schema: "public", table: "CrmTask" }, safeRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "LeadActivity" }, safeRefresh)
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [router]);
 
   useEffect(() => {
     if (stageFilter !== "ALL") {

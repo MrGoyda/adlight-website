@@ -13,6 +13,10 @@ import {
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { r2Client, R2_BUCKET_NAME } from "@/lib/r2";
 import { requireActiveUser, requireUserWithRole } from "@/lib/currentUser";
+import {
+  recordExpense,
+  recordIncome,
+} from "@/app/admin/finance/actions";
 
 /**
  * Обновление паспорта проекта (статус, заметки, адрес, 2GIS, дедлайн, бюджет)
@@ -355,5 +359,91 @@ export async function deleteProjectTask(taskId: string, projectId: string) {
   } catch (error: unknown) {
     console.error("Ошибка удаления задачи проекта:", error);
     return { error: error instanceof Error ? error.message : "Не удалось удалить задачу" };
+  }
+}
+
+/**
+ * Записать приход или расход по проекту (вызывает финансовые экшены и фиксирует в ленте проекта)
+ */
+export async function recordProjectTransaction(
+  projectId: string,
+  data: {
+    type: "INCOME" | "EXPENSE_COMPANY";
+    amount: number;
+    description: string;
+    accountId?: string;
+    leadId?: string;
+  }
+) {
+  try {
+    const user = await requireActiveUser();
+    const amount = Number(data.amount);
+    const description = data.description.trim();
+    if (!amount || amount <= 0) return { error: "Укажите сумму больше нуля" };
+    if (!description) return { error: "Укажите комментарий / назначение" };
+
+    let resolvedLeadId = data.leadId;
+    if (!resolvedLeadId) {
+      const firstLead = await prisma.lead.findFirst({
+        where: { projectId, deletedAt: null },
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      });
+      resolvedLeadId = firstLead?.id;
+    }
+
+    let resolvedAccountId = data.accountId;
+    if (!resolvedAccountId) {
+      const defAcc =
+        (await prisma.financeAccount.findFirst({
+          where: { isArchived: false, isDefault: true },
+          select: { id: true },
+        })) ||
+        (await prisma.financeAccount.findFirst({
+          where: { isArchived: false },
+          select: { id: true },
+        }));
+      resolvedAccountId = defAcc?.id;
+    }
+
+    if (!resolvedAccountId) {
+      return { error: "Не найден активный счёт для проведения операции" };
+    }
+
+    const res =
+      data.type === "INCOME"
+        ? await recordIncome({
+            amount,
+            description,
+            accountId: resolvedAccountId,
+            leadId: resolvedLeadId || undefined,
+          })
+        : await recordExpense({
+            amount,
+            description,
+            accountId: resolvedAccountId,
+            leadId: resolvedLeadId || undefined,
+          });
+
+    if ("error" in res && res.error) {
+      return { error: res.error };
+    }
+
+    await prisma.leadActivity.create({
+      data: {
+        projectId,
+        leadId: resolvedLeadId || null,
+        type: "NOTE",
+        text: `${data.type === "INCOME" ? "💰 Поступление" : "💸 Расход"}: ${amount.toLocaleString("ru")} ₸ — ${description}`,
+        author: user.name || "Менеджер",
+      },
+    });
+
+    revalidatePath(`/admin/projects/${projectId}`);
+    revalidatePath("/admin/finance");
+    return { success: true as const };
+  } catch (error: unknown) {
+    console.error("Ошибка записи транзакции проекта:", error);
+    return { error: error instanceof Error ? error.message : "Не удалось провести операцию" };
   }
 }

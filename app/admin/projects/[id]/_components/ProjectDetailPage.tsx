@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileCategory, ProjectStatus, TaskStage, TaskStatus } from "@prisma/client";
 import {
+  Camera,
   FolderKanban,
   Building2,
   User,
@@ -33,6 +34,7 @@ import { triggerHaptic } from "@/lib/haptics";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { getWhatsAppUrl, getCleanPhone } from "@/lib/phoneUtils";
+import { createClient } from "@/lib/supabase/client";
 import MediaViewerModal from "@/app/admin/leads/[id]/_components/MediaViewerModal";
 import CrmBreadcrumbs from "@/components/ui/CrmBreadcrumbs";
 import {
@@ -41,6 +43,7 @@ import {
   createProjectTask,
   deleteProjectFile,
   deleteProjectTask,
+  recordProjectTransaction,
   saveProjectFileRecord,
   toggleProjectSubtask,
   toggleProjectTaskStatus,
@@ -170,6 +173,8 @@ interface ProjectDetailProps {
     tasks: TaskItem[];
     activities: ActivityItem[];
   };
+  canSeeFinance?: boolean;
+  financeAccounts?: { id: string; name: string }[];
 }
 
 const PROJECT_STATUS_MAP: Record<ProjectStatus, { label: string; color: string; bg: string }> = {
@@ -201,10 +206,40 @@ const STAGE_LABELS: Record<TaskStage, string> = {
 
 type TabKey = "overview" | "files" | "finance" | "leads" | "comments";
 
-export default function ProjectDetailPage({ project }: ProjectDetailProps) {
+export default function ProjectDetailPage({
+  project,
+  canSeeFinance = true,
+  financeAccounts = [],
+}: ProjectDetailProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
   const [viewerFileId, setViewerFileId] = useState<string | null>(null);
+
+  // Realtime-обновление при параллельной работе команды (задачи, комментарии, файлы)
+  const lastRefreshRef = useRef<number>(0);
+  useEffect(() => {
+    const supabase = createClient();
+    if (!supabase) return;
+
+    const safeRefresh = () => {
+      const now = Date.now();
+      if (now - lastRefreshRef.current > 1200) {
+        lastRefreshRef.current = now;
+        router.refresh();
+      }
+    };
+
+    const channel = supabase
+      .channel(`project-live-${project.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "CrmTask" }, safeRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "LeadActivity" }, safeRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "LeadFile" }, safeRefresh)
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [project.id, router]);
 
   // Паспорт проекта
   const [status, setStatus] = useState<ProjectStatus>(project.status);
@@ -230,6 +265,14 @@ export default function ProjectDetailPage({ project }: ProjectDetailProps) {
   const [uploadCategory, setUploadCategory] = useState<FileCategory>(FileCategory.SKETCH);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const quickPhotoInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Быстрая транзакция (приход/расход)
+  const [txType, setTxType] = useState<"INCOME" | "EXPENSE_COMPANY">("EXPENSE_COMPANY");
+  const [txAmount, setTxAmount] = useState("");
+  const [txDescription, setTxDescription] = useState("");
+  const [txAccountId, setTxAccountId] = useState(financeAccounts[0]?.id || "");
+  const [isSubmittingTx, setIsSubmittingTx] = useState(false);
 
   // Комментарии
   const [commentText, setCommentText] = useState("");
@@ -540,7 +583,35 @@ export default function ProjectDetailPage({ project }: ProjectDetailProps) {
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
+      if (quickPhotoInputRef.current) quickPhotoInputRef.current.value = "";
     }
+  };
+
+  const handleRecordTransaction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const num = Number(txAmount);
+    if (!num || num <= 0 || !txDescription.trim() || isSubmittingTx) return;
+    setIsSubmittingTx(true);
+    triggerHaptic("light");
+
+    const res = await recordProjectTransaction(project.id, {
+      type: txType,
+      amount: num,
+      description: txDescription,
+      accountId: txAccountId || undefined,
+    });
+    setIsSubmittingTx(false);
+
+    if ("error" in res && res.error) {
+      toast.error(res.error);
+      return;
+    }
+
+    triggerHaptic("success");
+    setTxAmount("");
+    setTxDescription("");
+    toast.success(txType === "INCOME" ? "Поступление проведено" : "Расход записан");
+    router.refresh();
   };
 
   const handleDeleteFile = async (fileId: string) => {
@@ -757,6 +828,23 @@ export default function ProjectDetailPage({ project }: ProjectDetailProps) {
               )}
               <button
                 type="button"
+                disabled={isUploading}
+                onClick={() => quickPhotoInputRef.current?.click()}
+                className="px-3 py-2 rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5 text-orange-400" />
+                {isUploading ? "Загрузка..." : "Фото"}
+              </button>
+              <input
+                ref={quickPhotoInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleUploadFiles}
+                className="hidden"
+              />
+              <button
+                type="button"
                 onClick={handleCopyLink}
                 className="px-3 py-2 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/80 text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer"
               >
@@ -765,28 +853,30 @@ export default function ProjectDetailPage({ project }: ProjectDetailProps) {
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="bg-slate-50 border border-slate-200/80 px-3.5 py-2 rounded-2xl">
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Договор</span>
-                <span className="text-xs font-black text-slate-900">
-                  {totalContract.toLocaleString("ru")} ₸
-                </span>
-              </div>
-              <div className="bg-emerald-50/70 border border-emerald-200/60 px-3.5 py-2 rounded-2xl">
-                <span className="text-[10px] font-bold text-emerald-600 uppercase block">Оплачено</span>
-                <span className="text-xs font-black text-emerald-700">
-                  {totalPaid.toLocaleString("ru")} ₸
-                </span>
-              </div>
-              {remainingBalance > 0 && (
-                <div className="bg-orange-50/60 border border-orange-200/60 px-3.5 py-2 rounded-2xl">
-                  <span className="text-[10px] font-bold text-orange-600 uppercase block">Остаток</span>
-                  <span className="text-xs font-black text-orange-700">
-                    {remainingBalance.toLocaleString("ru")} ₸
+            {canSeeFinance && (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="bg-slate-50 border border-slate-200/80 px-3.5 py-2 rounded-2xl">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Договор</span>
+                  <span className="text-xs font-black text-slate-900">
+                    {totalContract.toLocaleString("ru")} ₸
                   </span>
                 </div>
-              )}
-            </div>
+                <div className="bg-emerald-50/70 border border-emerald-200/60 px-3.5 py-2 rounded-2xl">
+                  <span className="text-[10px] font-bold text-emerald-600 uppercase block">Оплачено</span>
+                  <span className="text-xs font-black text-emerald-700">
+                    {totalPaid.toLocaleString("ru")} ₸
+                  </span>
+                </div>
+                {remainingBalance > 0 && (
+                  <div className="bg-orange-50/60 border border-orange-200/60 px-3.5 py-2 rounded-2xl">
+                    <span className="text-[10px] font-bold text-orange-600 uppercase block">Остаток</span>
+                    <span className="text-xs font-black text-orange-700">
+                      {remainingBalance.toLocaleString("ru")} ₸
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -795,7 +885,9 @@ export default function ProjectDetailPage({ project }: ProjectDetailProps) {
           {[
             { id: "overview" as const, label: "Обзор и Задачи", count: openTasksCount, icon: ListTodo },
             { id: "files" as const, label: "Файлы", count: allProjectFiles.length, icon: Paperclip },
-            { id: "finance" as const, label: "Деньги", count: allTransactions.length, icon: Wallet },
+            ...(canSeeFinance
+              ? [{ id: "finance" as const, label: "Деньги", count: allTransactions.length, icon: Wallet }]
+              : []),
             { id: "leads" as const, label: "Сделки", count: project.leads.length, icon: FileCheck },
             { id: "comments" as const, label: "Лента", count: allActivities.length, icon: MessageSquare, mobileOnly: true },
           ].map((tab) => {
@@ -1253,7 +1345,7 @@ export default function ProjectDetailPage({ project }: ProjectDetailProps) {
           )}
 
           {/* ── ВКЛАДКА 3: ДЕНЬГИ ОБЪЕКТА ── */}
-          {activeTab === "finance" && (
+          {canSeeFinance && activeTab === "finance" && (
             <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-[0_10px_30px_rgba(0,0,0,0.015)] space-y-5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h2 className="text-sm font-black uppercase text-slate-900 tracking-wider flex items-center gap-2">
@@ -1287,6 +1379,77 @@ export default function ProjectDetailPage({ project }: ProjectDetailProps) {
                   <span className="text-sm font-black text-orange-700">{totalProfit.toLocaleString("ru")} ₸</span>
                 </div>
               </div>
+
+              {/* Быстрая форма прихода / расхода прямо в проекте */}
+              <form
+                onSubmit={handleRecordTransaction}
+                className="bg-slate-50 p-4 rounded-2xl border border-slate-200/70 space-y-3"
+              >
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setTxType("EXPENSE_COMPANY")}
+                    className={cn(
+                      "px-3 py-1 rounded-xl text-xs font-extrabold transition cursor-pointer",
+                      txType === "EXPENSE_COMPANY"
+                        ? "bg-rose-600 text-white"
+                        : "bg-white text-slate-600 border border-slate-200"
+                    )}
+                  >
+                    − Расход по объекту
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTxType("INCOME")}
+                    className={cn(
+                      "px-3 py-1 rounded-xl text-xs font-extrabold transition cursor-pointer",
+                      txType === "INCOME"
+                        ? "bg-emerald-600 text-white"
+                        : "bg-white text-slate-600 border border-slate-200"
+                    )}
+                  >
+                    + Оплата / Задаток
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <input
+                    type="number"
+                    min="1"
+                    value={txAmount}
+                    onChange={(e) => setTxAmount(e.target.value)}
+                    placeholder="Сумма (₸)"
+                    className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-orange-500"
+                  />
+                  <input
+                    value={txDescription}
+                    onChange={(e) => setTxDescription(e.target.value)}
+                    placeholder="Назначение (акрил, монтаж, аванс...)"
+                    className="sm:col-span-2 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-900 outline-none focus:border-orange-500"
+                  />
+                  {financeAccounts.length > 0 && (
+                    <select
+                      value={txAccountId}
+                      onChange={(e) => setTxAccountId(e.target.value)}
+                      className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 outline-none cursor-pointer"
+                    >
+                      {financeAccounts.map((acc) => (
+                        <option key={acc.id} value={acc.id}>
+                          {acc.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmittingTx || !txAmount || !txDescription.trim()}
+                  className="bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-extrabold text-xs px-4 py-2 rounded-xl transition cursor-pointer"
+                >
+                  {isSubmittingTx ? "Проведение..." : "Провести операцию"}
+                </button>
+              </form>
 
               {allTransactions.length === 0 ? (
                 <div className="text-center py-8 text-xs text-slate-400">
