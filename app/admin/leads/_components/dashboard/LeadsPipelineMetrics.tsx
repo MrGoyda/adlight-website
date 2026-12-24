@@ -7,7 +7,6 @@ import {
   XCircle,
   Flame,
   Calendar,
-  Globe,
 } from "lucide-react";
 import { Lead } from "../../_types/leadTypes";
 import { triggerHaptic } from "@/lib/haptics";
@@ -19,8 +18,6 @@ interface LeadsPipelineMetricsProps {
   onSelectStatusFilter: (status: string) => void;
   timingFilter: string;
   onSelectTimingFilter: (filter: "ALL" | "APPOINTMENTS_TODAY" | "COLD_WARNING") => void;
-  sourceFilter?: string;
-  onSelectSourceFilter?: (source: string) => void;
   coldWarnings?: number;
   appointmentsToday?: number;
 }
@@ -50,8 +47,6 @@ export default function LeadsPipelineMetrics({
   onSelectStatusFilter,
   timingFilter,
   onSelectTimingFilter,
-  sourceFilter = "ALL",
-  onSelectSourceFilter,
   coldWarnings = 0,
   appointmentsToday = 0,
 }: LeadsPipelineMetricsProps) {
@@ -102,8 +97,7 @@ export default function LeadsPipelineMetrics({
   }, [leads]);
 
   return (
-    <div className="space-y-2.5">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
         {/* 1. ВХОДЯЩИЕ (ПРЕСЕЙЛ) */}
         <div
           onClick={() => {
@@ -239,63 +233,6 @@ export default function LeadsPipelineMetrics({
             <XCircle className="w-5 h-5" />
           </div>
         </button>
-      </div>
-
-      {/* ПОЛОСА ИСТОЧНИКОВ: ОТКУДА ПРИШЛИ И СКОЛЬКО СТАЛИ ПРОЕКТАМИ */}
-      {stats.sources.length > 0 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 inline-flex items-center gap-1 shrink-0 mr-1">
-            <Globe className="w-3 h-3" /> Источники:
-          </span>
-
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic("light");
-              onSelectSourceFilter?.("ALL");
-            }}
-            className={cn(
-              "px-2.5 py-1 rounded-xl text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 border",
-              sourceFilter === "ALL"
-                ? "bg-slate-900 text-white border-slate-900"
-                : "bg-white text-slate-600 border-slate-200/80 hover:bg-slate-50"
-            )}
-          >
-            Все
-          </button>
-
-          {stats.sources.map((src) => {
-            const active = sourceFilter === src.label;
-            return (
-              <button
-                key={src.label}
-                type="button"
-                onClick={() => {
-                  triggerHaptic("light");
-                  onSelectSourceFilter?.(active ? "ALL" : src.label);
-                }}
-                className={cn(
-                  "px-2.5 py-1 rounded-xl text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 border inline-flex items-center gap-1.5",
-                  active
-                    ? "bg-orange-500 text-white border-orange-500"
-                    : "bg-white text-slate-700 border-slate-200/80 hover:border-orange-300"
-                )}
-              >
-                <span>{src.label}</span>
-                <span
-                  className={cn(
-                    "text-[10px] font-black px-1.5 py-0.2 rounded-md",
-                    active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
-                  )}
-                >
-                  {src.total}
-                  {src.projects > 0 ? ` → ${src.projects} пр.` : ""}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

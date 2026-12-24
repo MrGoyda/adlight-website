@@ -12,7 +12,7 @@ import { useLeadFilters } from "../_hooks/useLeadFilters";
 import { useLeadOperations } from "../_hooks/useLeadOperations";
 import { updateLeadStatus } from "../actions";
 import ClickMatcherWidget from "@/components/admin/ClickMatcherWidget";
-import LeadsPipelineMetrics, { normalizeLeadSourceLabel } from "./dashboard/LeadsPipelineMetrics";
+import LeadsPipelineMetrics from "./dashboard/LeadsPipelineMetrics";
 import LeadsToolbar from "./toolbar/LeadsToolbar";
 import LeadStaleBanner from "./banner/LeadStaleBanner";
 import LeadTrashBanner from "./banner/LeadTrashBanner";
@@ -85,9 +85,8 @@ export default function LeadsDashboard({
   // Режим отображения: Входящие (Split View), Канбан-доска, Сетка карточек или Список (Таблица)
   const [viewMode, setViewMode] = useState<"inbox" | "kanban" | "cards" | "list">("inbox");
 
-  // Фильтр по менеджеру и источнику
+  // Фильтр по менеджеру
   const [managerFilter, setManagerFilter] = useState<string>("ALL");
-  const [sourceFilter, setSourceFilter] = useState<string>("ALL");
 
   // Модальные окна
   const [estimateLead, setEstimateLead] = useState<Lead | null>(null);
@@ -97,7 +96,7 @@ export default function LeadsDashboard({
   const [showExportAudienceModal, setShowExportAudienceModal] = useState(false);
   const [rejectionLead, setRejectionLead] = useState<{ id: string; name: string; targetStatus: LeadStatus } | null>(null);
 
-  // Дополнительная фильтрация по выбранному менеджеру и источнику
+  // Дополнительная фильтрация по выбранному менеджеру
   const finalLeads = useMemo(() => {
     let result = filters.filteredLeads;
     if (managerFilter === "ELISEY") {
@@ -107,11 +106,8 @@ export default function LeadsDashboard({
     } else if (managerFilter === "UNASSIGNED") {
       result = result.filter((l) => !l.manager);
     }
-    if (sourceFilter !== "ALL") {
-      result = result.filter((l) => normalizeLeadSourceLabel(l) === sourceFilter);
-    }
     return result;
-  }, [filters.filteredLeads, managerFilter, sourceFilter]);
+  }, [filters.filteredLeads, managerFilter]);
 
   // Массовые операции (выбор чекбоксами)
   const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(new Set());
@@ -319,7 +315,6 @@ export default function LeadsDashboard({
     filters.setStatusFilter("ALL");
     filters.setTimingFilter("ALL");
     setManagerFilter("ALL");
-    setSourceFilter("ALL");
     filters.setSearchTerm("");
   }, [filters]);
 
@@ -329,15 +324,13 @@ export default function LeadsDashboard({
       {/* ── НЕРАСПРЕДЕЛЕННЫЕ КЛИКИ (КОМПАКТНЫЙ СТРИП, ИСЧЕЗАЕТ ПРИ 0 КЛИКОВ) ── */}
       <ClickMatcherWidget onMatched={() => router.refresh()} />
 
-      {/* ── МЕТРИКИ ПРЕСЕЙЛА И ИСТОЧНИКИ ── */}
+      {/* ── МЕТРИКИ ПРЕСЕЙЛА ── */}
       <LeadsPipelineMetrics
         leads={ops.leads}
         currentStatusFilter={filters.statusFilter}
         onSelectStatusFilter={(s: string) => filters.setStatusFilter(s)}
         timingFilter={filters.timingFilter}
         onSelectTimingFilter={(f: "ALL" | "APPOINTMENTS_TODAY" | "COLD_WARNING") => filters.setTimingFilter(f)}
-        sourceFilter={sourceFilter}
-        onSelectSourceFilter={(src: string) => setSourceFilter(src)}
         coldWarnings={filters.timingStats.coldWarnings}
         appointmentsToday={filters.timingStats.appointmentsToday}
       />

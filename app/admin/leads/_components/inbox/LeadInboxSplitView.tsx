@@ -7,7 +7,6 @@ import {
   Camera,
   ExternalLink,
   FolderKanban,
-  Globe,
   MapPin,
   MessageCircle,
   MessageSquare,
@@ -19,7 +18,7 @@ import {
 } from "lucide-react";
 import { Lead } from "../../_types/leadTypes";
 import { STATUS_MAP } from "../../_data/leadsDictionary";
-import { normalizeLeadSourceLabel } from "../dashboard/LeadsPipelineMetrics";
+import LeadSourceBadge from "../LeadSourceBadge";
 import { createProjectFromLead, updateLeadDetails, updateLeadStatus } from "../../actions";
 import { addLeadActivity, deleteLeadFile, saveLeadFileRecord } from "../../[id]/actions";
 import { getCleanPhone, getWhatsAppUrl } from "@/lib/phoneUtils";
@@ -61,7 +60,6 @@ export default function LeadInboxSplitView({
           {leads.map((lead) => {
             const isSelected = activeLead.id === lead.id;
             const st = STATUS_MAP[lead.status] || STATUS_MAP.NEW;
-            const srcLabel = normalizeLeadSourceLabel(lead);
             const hasProject = Boolean(lead.projectId || lead.project?.id);
 
             return (
@@ -104,9 +102,7 @@ export default function LeadInboxSplitView({
 
                 <div className="flex items-center justify-between gap-2 text-[10px]">
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 font-bold truncate">
-                      {srcLabel}
-                    </span>
+                    <LeadSourceBadge lead={lead} />
                     {hasProject && (
                       <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 font-extrabold inline-flex items-center gap-1 shrink-0">
                         <FolderKanban className="w-2.5 h-2.5" /> Проект
@@ -167,7 +163,6 @@ function LeadInlineInspector({
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const projectId = lead.projectId || lead.project?.id;
-  const srcLabel = normalizeLeadSourceLabel(lead);
   const cleanPhone = getCleanPhone(phone);
 
   const saveFields = async (overrides?: Partial<{
@@ -370,9 +365,7 @@ function LeadInlineInspector({
 
         {/* Откуда пришёл */}
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200/80 font-bold text-slate-700">
-            <Globe className="w-3.5 h-3.5 text-orange-500" /> {srcLabel}
-          </span>
+          <LeadSourceBadge lead={lead} className="bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-xl text-xs" />
           {lead.utmCampaign && (
             <span className="px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-500 font-semibold">
               Кампания: {lead.utmCampaign}

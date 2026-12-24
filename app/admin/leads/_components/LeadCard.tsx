@@ -13,6 +13,7 @@ import { SIGN_TYPES } from "../_data/leadDetailDictionary";
 import { getWhatsAppUrl } from "@/lib/phoneUtils";
 import { updateLeadComment, updateLeadStatus } from "../actions";
 import WhatsAppIcon from "@/components/icons/WhatsAppIcon";
+import LeadSourceBadge from "./LeadSourceBadge";
 import { 
   Phone, 
   Crown, 
@@ -242,6 +243,7 @@ function LeadCard({
             </button>
           )}
 
+          <LeadSourceBadge lead={lead} showLabel={false} className="shrink-0" />
           <span className="font-extrabold text-xs sm:text-sm text-slate-900 truncate">
             {lead.name || LEADS_DICTIONARY.table.noName}
           </span>
