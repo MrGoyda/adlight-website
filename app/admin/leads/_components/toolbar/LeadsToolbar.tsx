@@ -123,22 +123,7 @@ export default function LeadsToolbar({
               }`}
             >
               <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />
-              <span>{t.workViewActive} ({activeCount})</span>
-            </button>
-
-            <button
-              onClick={() => {
-                triggerHaptic("light");
-                onSelectWorkView("ON_HOLD");
-              }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
-                workView === "ON_HOLD"
-                  ? "bg-white text-slate-900 shadow-2xs"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-              <span>{t.workViewOnHold} ({onHoldCount})</span>
+              <span>В работе ({activeCount})</span>
             </button>
 
             <button
@@ -152,24 +137,26 @@ export default function LeadsToolbar({
                   : "text-slate-500 hover:text-slate-900"
               }`}
             >
-              <Archive className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+              <Archive className="w-3.5 h-3.5 text-slate-500 shrink-0" />
               <span>{t.workViewArchive} ({archiveCount})</span>
             </button>
 
-            <button
-              onClick={() => {
-                triggerHaptic("light");
-                onSelectWorkView("TRASH");
-              }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
-                workView === "TRASH"
-                  ? "bg-white text-rose-700 shadow-2xs font-extrabold"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              <Trash2 className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-              <span>{t.workViewTrash} ({trashCount})</span>
-            </button>
+            {(trashCount > 0 || workView === "TRASH") && (
+              <button
+                onClick={() => {
+                  triggerHaptic("light");
+                  onSelectWorkView("TRASH");
+                }}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+                  workView === "TRASH"
+                    ? "bg-white text-rose-700 shadow-2xs font-extrabold"
+                    : "text-slate-500 hover:text-slate-900"
+                }`}
+              >
+                <Trash2 className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                <span>{t.workViewTrash} ({trashCount})</span>
+              </button>
+            )}
           </div>
 
           {/* Переключатель вида (только для активных режимов) */}
@@ -395,26 +382,9 @@ export default function LeadsToolbar({
         </div>
       </div>
 
-      {/* Нижний ряд (чипсы статусов и горящих напоминаний) */}
-      {(timingStats.coldWarnings > 0 || timingStats.appointmentsToday > 0 || timingStats.stale14d > 0 || hasActiveFilters) && (
+      {/* Нижний ряд (только замеры на сегодня и сброс активных фильтров) */}
+      {(timingStats.appointmentsToday > 0 || hasActiveFilters) && (
         <div className="flex items-center gap-2 pt-2 border-t border-slate-100 flex-wrap text-xs">
-          {timingStats.coldWarnings > 0 && (
-            <button
-              onClick={() => {
-                triggerHaptic("light");
-                onSelectTimingFilter(timingFilter === "COLD_WARNING" ? "ALL" : "COLD_WARNING");
-              }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black transition cursor-pointer ${
-                timingFilter === "COLD_WARNING"
-                  ? "bg-rose-600 text-white shadow-xs"
-                  : "bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100"
-              }`}
-            >
-              <Flame className="w-3.5 h-3.5" />
-              <span>{t.coldWarningBadge} ({timingStats.coldWarnings})</span>
-            </button>
-          )}
-
           {timingStats.appointmentsToday > 0 && (
             <button
               onClick={() => {
@@ -430,39 +400,6 @@ export default function LeadsToolbar({
               <Calendar className="w-3.5 h-3.5" />
               <span>{t.appointmentsTodayBadge} ({timingStats.appointmentsToday})</span>
             </button>
-          )}
-
-          {/* Смарт-чипс зависших заявок > 14 дней */}
-          {timingStats.stale14d > 0 && (
-            <div className="inline-flex items-center gap-1">
-              <button
-                onClick={() => {
-                  triggerHaptic("light");
-                  onSelectTimingFilter(timingFilter === "STALE_14D" ? "ALL" : "STALE_14D");
-                }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black transition cursor-pointer ${
-                  timingFilter === "STALE_14D"
-                    ? "bg-slate-800 text-white shadow-xs"
-                    : "bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-200"
-                }`}
-                title="Заявки в статусе Новые более 14 дней"
-              >
-                <Clock className="w-3.5 h-3.5" />
-                <span>{t.staleWarningBadge} ({timingStats.stale14d})</span>
-              </button>
-
-              {timingFilter === "STALE_14D" && (
-                <button
-                  type="button"
-                  onClick={onArchiveStaleClick}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-black transition cursor-pointer shadow-2xs"
-                  title={LEADS_DICTIONARY.bulkActions.quickArchiveStale}
-                >
-                  <Archive className="w-3 h-3" />
-                  <span>{LEADS_DICTIONARY.bulkActions.archiveBtn}</span>
-                </button>
-              )}
-            </div>
           )}
 
           {/* Сброс фильтров */}

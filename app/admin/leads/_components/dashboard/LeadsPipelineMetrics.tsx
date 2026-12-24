@@ -5,7 +5,6 @@ import {
   Inbox,
   FolderKanban,
   XCircle,
-  Flame,
   Calendar,
 } from "lucide-react";
 import { Lead } from "../../_types/leadTypes";
@@ -47,7 +46,6 @@ export default function LeadsPipelineMetrics({
   onSelectStatusFilter,
   timingFilter,
   onSelectTimingFilter,
-  coldWarnings = 0,
   appointmentsToday = 0,
 }: LeadsPipelineMetricsProps) {
   const isMounted = useSyncExternalStore(emptySubscribe, getClientMounted, getServerMounted);
@@ -123,46 +121,26 @@ export default function LeadsPipelineMetrics({
                 </span>
               )}
             </div>
-            {isMounted && (coldWarnings > 0 || appointmentsToday > 0) && (
+            {isMounted && appointmentsToday > 0 && (
               <div className="flex items-center gap-1.5 pt-0.5">
-                {coldWarnings > 0 && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      triggerHaptic("light");
-                      onSelectTimingFilter(timingFilter === "COLD_WARNING" ? "ALL" : "COLD_WARNING");
-                    }}
-                    className={cn(
-                      "inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-black cursor-pointer",
-                      timingFilter === "COLD_WARNING"
-                        ? "bg-rose-600 text-white"
-                        : "bg-rose-50 text-rose-700"
-                    )}
-                  >
-                    <Flame className="w-3 h-3" /> {coldWarnings} ждут
-                  </button>
-                )}
-                {appointmentsToday > 0 && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      triggerHaptic("light");
-                      onSelectTimingFilter(
-                        timingFilter === "APPOINTMENTS_TODAY" ? "ALL" : "APPOINTMENTS_TODAY"
-                      );
-                    }}
-                    className={cn(
-                      "inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-black cursor-pointer",
-                      timingFilter === "APPOINTMENTS_TODAY"
-                        ? "bg-amber-600 text-white"
-                        : "bg-amber-50 text-amber-700"
-                    )}
-                  >
-                    <Calendar className="w-3 h-3" /> {appointmentsToday} замер
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    triggerHaptic("light");
+                    onSelectTimingFilter(
+                      timingFilter === "APPOINTMENTS_TODAY" ? "ALL" : "APPOINTMENTS_TODAY"
+                    );
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-black cursor-pointer",
+                    timingFilter === "APPOINTMENTS_TODAY"
+                      ? "bg-amber-600 text-white"
+                      : "bg-amber-50 text-amber-700"
+                  )}
+                >
+                  <Calendar className="w-3 h-3" /> {appointmentsToday} замер
+                </button>
               </div>
             )}
           </div>
