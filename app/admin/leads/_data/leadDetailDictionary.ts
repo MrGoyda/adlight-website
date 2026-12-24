@@ -105,7 +105,7 @@ export const DETAIL_TABS: { id: DetailTabType; label: string }[] = [
   { id: "params", label: "Параметры" },
   { id: "tech", label: "Тех-спецификация" },
   { id: "files", label: "Файлы и Фото" },
-  { id: "timeline", label: "Таймлайн и Чеклист" },
+  { id: "timeline", label: "История" },
 ];
 
 export const getQuickWhatsAppTemplates = (clientName: string) => [
