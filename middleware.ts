@@ -63,6 +63,7 @@ export async function middleware(request: NextRequest) {
       "/leads",
       "/finance",
       "/projects",
+      "/tasks",
       "/analytics",
       "/clients",
       "/companies",

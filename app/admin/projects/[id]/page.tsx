@@ -40,6 +40,13 @@ export default async function ProjectPage({
             },
             orderBy: { createdAt: "desc" },
           },
+          transactions: {
+            orderBy: { transactionDate: "desc" },
+            include: {
+              category: { select: { name: true } },
+              account: { select: { name: true } },
+            },
+          },
         },
         orderBy: { createdAt: "desc" },
       },

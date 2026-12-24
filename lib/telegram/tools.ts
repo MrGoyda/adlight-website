@@ -1272,7 +1272,10 @@ export async function executeCrmTool(
           totalMatching,
           offset,
           hasMore: offset + tasks.length < totalMatching,
-          tasks,
+          tasks: tasks.map((t) => ({
+            ...t,
+            crmUrl: `https://crm.adlight.kz/tasks?task=${t.id}`,
+          })),
         };
       }
 
@@ -1394,7 +1397,11 @@ export async function executeCrmTool(
 
         revalidatePath("/admin/tasks");
         if (projectId) revalidatePath(`/admin/projects/${projectId}`);
-        return { created: true, task };
+        return {
+          created: true,
+          task,
+          crmUrl: `https://crm.adlight.kz/tasks?task=${task.id}`,
+        };
       }
 
       case "toggle_subtask": {

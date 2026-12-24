@@ -64,6 +64,14 @@ export interface CrmTaskItem {
   project?: {
     id: string;
     title: string;
+    address?: string | null;
+    twoGisUrl?: string | null;
+    files?: {
+      id: string;
+      name: string;
+      url: string;
+      mimeType: string;
+    }[];
   } | null;
   subtasks: CrmSubtaskItem[];
   activities?: TaskActivityItem[];

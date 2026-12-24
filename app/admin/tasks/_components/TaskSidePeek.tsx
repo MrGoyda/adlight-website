@@ -10,7 +10,10 @@ import {
   Circle,
   ExternalLink,
   FolderKanban,
+  Link2,
+  MapPin,
   MessageSquare,
+  Paperclip,
   Plus,
   Send,
   Trash2,
@@ -260,6 +263,21 @@ export default function TaskSidePeek({
     toast.success("Задача удалена");
   };
 
+  const handleCopyLink = async () => {
+    triggerHaptic("light");
+    const url =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/admin/tasks?task=${task.id}`
+        : `https://crm.adlight.kz/tasks?task=${task.id}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      triggerHaptic("success");
+      toast.success("Ссылка на задачу скопирована");
+    } catch {
+      toast.error("Не удалось скопировать ссылку");
+    }
+  };
+
   const doneCount = task.subtasks.filter((s) => s.isCompleted).length;
 
   return (
@@ -306,6 +324,14 @@ export default function TaskSidePeek({
           </div>
 
           <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="p-2 rounded-xl text-slate-400 hover:text-orange-600 hover:bg-orange-50 transition cursor-pointer"
+              title="Скопировать ссылку на задачу"
+            >
+              <Link2 className="w-4 h-4" />
+            </button>
             <button
               type="button"
               onClick={handleDeleteTask}
@@ -490,6 +516,51 @@ export default function TaskSidePeek({
               </div>
             </div>
           </div>
+
+          {/* Быстрый доступ к 2GIS и файлам проекта/лида */}
+          {(task.project?.twoGisUrl || task.lead?.twoGisUrl || task.project?.address || task.lead?.address || (task.project?.files && task.project.files.length > 0)) && (
+            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/70 space-y-2.5">
+              {(task.project?.address || task.lead?.address || task.project?.twoGisUrl || task.lead?.twoGisUrl) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-600 font-medium inline-flex items-center gap-1.5 min-w-0 truncate">
+                    <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span className="truncate">{task.project?.address || task.lead?.address || "Объект"}</span>
+                  </span>
+                  {(task.project?.twoGisUrl || task.lead?.twoGisUrl) && (
+                    <a
+                      href={task.project?.twoGisUrl || task.lead?.twoGisUrl || "#"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-orange-600 font-extrabold hover:underline inline-flex items-center gap-1 shrink-0"
+                    >
+                      2GIS <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {task.project?.files && task.project.files.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    <Paperclip className="w-3 h-3" /> Файлы проекта ({task.project.files.length})
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {task.project.files.map((f) => (
+                      <a
+                        key={f.id}
+                        href={f.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1 rounded-xl bg-white border border-slate-200/80 hover:border-orange-300 text-[11px] font-semibold text-slate-700 truncate max-w-[200px] transition"
+                      >
+                        {f.name}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Инструкция / Описание */}
           <div className="space-y-2">

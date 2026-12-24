@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence } from "framer-motion";
 import {
   Calendar,
@@ -39,12 +39,28 @@ export default function TasksDashboard({
   projects = [],
 }: TasksDashboardProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [tasks, setTasks] = useState<CrmTaskItem[]>(initialTasks);
   const [stageFilter, setStageFilter] = useState<"ALL" | TaskStage>("ALL");
   const [groupBy, setGroupBy] = useState<GroupByMode>("NONE");
   const [searchQuery, setSearchQuery] = useState("");
   const [showCompleted, setShowCompleted] = useState(false);
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(() =>
+    searchParams.get("task")
+  );
+
+  const openTaskPeek = (taskId: string | null) => {
+    setSelectedTaskId(taskId);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (taskId) {
+        url.searchParams.set("task", taskId);
+      } else {
+        url.searchParams.delete("task");
+      }
+      window.history.replaceState({}, "", url.toString());
+    }
+  };
 
   // Быстрое inline-создание одной строкой
   const [quickTitle, setQuickTitle] = useState("");
@@ -227,7 +243,7 @@ export default function TasksDashboard({
         key={task.id}
         onClick={() => {
           triggerHaptic("light");
-          setSelectedTaskId(task.id);
+          openTaskPeek(task.id);
         }}
         className={cn(
           "group flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border transition cursor-pointer",
@@ -553,7 +569,7 @@ export default function TasksDashboard({
             task={selectedTask}
             projects={projects}
             leads={leads}
-            onClose={() => setSelectedTaskId(null)}
+            onClose={() => openTaskPeek(null)}
             onOptimisticUpdate={(updated) => {
               setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
             }}

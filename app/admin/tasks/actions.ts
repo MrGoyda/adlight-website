@@ -78,6 +78,18 @@ export async function getTasksInitialData() {
             select: {
               id: true,
               title: true,
+              address: true,
+              twoGisUrl: true,
+              files: {
+                orderBy: { createdAt: "desc" },
+                take: 8,
+                select: {
+                  id: true,
+                  name: true,
+                  url: true,
+                  mimeType: true,
+                },
+              },
             },
           },
           subtasks: {
@@ -289,7 +301,22 @@ export async function createTask(data: TaskQuickCreatePayload): Promise<TaskActi
           },
         },
         project: {
-          select: { id: true, title: true },
+          select: {
+            id: true,
+            title: true,
+            address: true,
+            twoGisUrl: true,
+            files: {
+              orderBy: { createdAt: "desc" },
+              take: 8,
+              select: {
+                id: true,
+                name: true,
+                url: true,
+                mimeType: true,
+              },
+            },
+          },
         },
         subtasks: {
           orderBy: { order: "asc" },
