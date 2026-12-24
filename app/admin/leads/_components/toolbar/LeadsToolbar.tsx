@@ -3,7 +3,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { 
   Zap, 
-  Clock, 
   Archive, 
   Trash2, 
   Inbox,
@@ -19,7 +18,6 @@ import {
   FileSpreadsheet, 
   Target, 
   Plus, 
-  Flame, 
   Calendar 
 } from "lucide-react";
 import { triggerHaptic } from "@/lib/haptics";
@@ -59,7 +57,6 @@ export default function LeadsToolbar({
   workView,
   onSelectWorkView,
   activeCount,
-  onHoldCount,
   archiveCount,
   trashCount,
   viewMode,
@@ -123,7 +120,7 @@ export default function LeadsToolbar({
               }`}
             >
               <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />
-              <span>В работе ({activeCount})</span>
+              <span>{`В работе (${activeCount})`}</span>
             </button>
 
             <button
@@ -138,7 +135,7 @@ export default function LeadsToolbar({
               }`}
             >
               <Archive className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-              <span>{t.workViewArchive} ({archiveCount})</span>
+              <span>{`${t.workViewArchive} (${archiveCount})`}</span>
             </button>
 
             {(trashCount > 0 || workView === "TRASH") && (
@@ -154,7 +151,7 @@ export default function LeadsToolbar({
                 }`}
               >
                 <Trash2 className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                <span>{t.workViewTrash} ({trashCount})</span>
+                <span>{`${t.workViewTrash} (${trashCount})`}</span>
               </button>
             )}
           </div>
