@@ -6,6 +6,7 @@ import {
   Clock, 
   Archive, 
   Trash2, 
+  Inbox,
   Columns, 
   LayoutGrid, 
   List, 
@@ -31,8 +32,8 @@ interface LeadsToolbarProps {
   onHoldCount: number;
   archiveCount: number;
   trashCount: number;
-  viewMode: "kanban" | "cards" | "list";
-  onSelectViewMode: (mode: "kanban" | "cards" | "list") => void;
+  viewMode: "inbox" | "kanban" | "cards" | "list";
+  onSelectViewMode: (mode: "inbox" | "kanban" | "cards" | "list") => void;
   searchTerm: string;
   onSearchChange: (value: string) => void;
   managerFilter: string;
@@ -174,6 +175,16 @@ export default function LeadsToolbar({
           {/* Переключатель вида (только для активных режимов) */}
           {workView !== "ARCHIVE" && (
             <div className="hidden sm:inline-flex bg-slate-100 p-1 rounded-2xl select-none">
+              <button
+                onClick={() => { triggerHaptic("light"); onSelectViewMode("inbox"); }}
+                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  viewMode === "inbox" ? "bg-white text-slate-900 shadow-2xs font-black" : "text-slate-400 hover:text-slate-700"
+                }`}
+                title="Входящие (список + инспектор)"
+              >
+                <Inbox className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">Входящие</span>
+              </button>
               <button
                 onClick={() => { triggerHaptic("light"); onSelectViewMode("kanban"); }}
                 className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${

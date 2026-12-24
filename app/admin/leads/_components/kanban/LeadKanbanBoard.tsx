@@ -49,27 +49,9 @@ const KANBAN_COLUMNS: KanbanColumnConfig[] = [
     titleKey: "processedTitle",
     statuses: [LeadStatus.PROCESSED],
     primaryStatus: LeadStatus.PROCESSED,
-    colorClass: "text-indigo-700 border-indigo-200 bg-indigo-50/50",
-    badgeBg: "bg-indigo-100 text-indigo-800",
-    icon: <Hammer className="w-4 h-4 text-indigo-600" />,
-  },
-  {
-    id: "completed",
-    titleKey: "completedTitle",
-    statuses: [LeadStatus.COMPLETED],
-    primaryStatus: LeadStatus.COMPLETED,
     colorClass: "text-emerald-700 border-emerald-200 bg-emerald-50/50",
     badgeBg: "bg-emerald-100 text-emerald-800",
-    icon: <CheckCircle2 className="w-4 h-4 text-emerald-600" />,
-  },
-  {
-    id: "archive",
-    titleKey: "archiveTitle",
-    statuses: [LeadStatus.CANCELLED, LeadStatus.UNPROCESSED],
-    primaryStatus: LeadStatus.CANCELLED,
-    colorClass: "text-slate-700 border-slate-200 bg-slate-50/50",
-    badgeBg: "bg-slate-200 text-slate-700",
-    icon: <Archive className="w-4 h-4 text-slate-500" />,
+    icon: <Hammer className="w-4 h-4 text-emerald-600" />,
   },
 ];
 

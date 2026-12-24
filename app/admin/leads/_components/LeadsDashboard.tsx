@@ -12,10 +12,11 @@ import { useLeadFilters } from "../_hooks/useLeadFilters";
 import { useLeadOperations } from "../_hooks/useLeadOperations";
 import { updateLeadStatus } from "../actions";
 import ClickMatcherWidget from "@/components/admin/ClickMatcherWidget";
-import LeadsPipelineMetrics from "./dashboard/LeadsPipelineMetrics";
+import LeadsPipelineMetrics, { normalizeLeadSourceLabel } from "./dashboard/LeadsPipelineMetrics";
 import LeadsToolbar from "./toolbar/LeadsToolbar";
 import LeadStaleBanner from "./banner/LeadStaleBanner";
 import LeadTrashBanner from "./banner/LeadTrashBanner";
+import LeadInboxSplitView from "./inbox/LeadInboxSplitView";
 import LeadKanbanBoard from "./kanban/LeadKanbanBoard";
 import LeadCardsGrid from "./grid/LeadCardsGrid";
 import LeadTableView from "./table/LeadTableView";
@@ -81,11 +82,12 @@ export default function LeadsDashboard({
     return null;
   });
 
-  // Режим отображения: Канбан-доска, Сетка карточек или Список (Таблица)
-  const [viewMode, setViewMode] = useState<"kanban" | "cards" | "list">("kanban");
+  // Режим отображения: Входящие (Split View), Канбан-доска, Сетка карточек или Список (Таблица)
+  const [viewMode, setViewMode] = useState<"inbox" | "kanban" | "cards" | "list">("inbox");
 
-  // Фильтр по менеджеру
+  // Фильтр по менеджеру и источнику
   const [managerFilter, setManagerFilter] = useState<string>("ALL");
+  const [sourceFilter, setSourceFilter] = useState<string>("ALL");
 
   // Модальные окна
   const [estimateLead, setEstimateLead] = useState<Lead | null>(null);
@@ -95,7 +97,7 @@ export default function LeadsDashboard({
   const [showExportAudienceModal, setShowExportAudienceModal] = useState(false);
   const [rejectionLead, setRejectionLead] = useState<{ id: string; name: string; targetStatus: LeadStatus } | null>(null);
 
-  // Дополнительная фильтрация по выбранному менеджеру
+  // Дополнительная фильтрация по выбранному менеджеру и источнику
   const finalLeads = useMemo(() => {
     let result = filters.filteredLeads;
     if (managerFilter === "ELISEY") {
@@ -105,8 +107,11 @@ export default function LeadsDashboard({
     } else if (managerFilter === "UNASSIGNED") {
       result = result.filter((l) => !l.manager);
     }
+    if (sourceFilter !== "ALL") {
+      result = result.filter((l) => normalizeLeadSourceLabel(l) === sourceFilter);
+    }
     return result;
-  }, [filters.filteredLeads, managerFilter]);
+  }, [filters.filteredLeads, managerFilter, sourceFilter]);
 
   // Массовые операции (выбор чекбоксами)
   const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(new Set());
@@ -314,6 +319,7 @@ export default function LeadsDashboard({
     filters.setStatusFilter("ALL");
     filters.setTimingFilter("ALL");
     setManagerFilter("ALL");
+    setSourceFilter("ALL");
     filters.setSearchTerm("");
   }, [filters]);
 
@@ -323,13 +329,15 @@ export default function LeadsDashboard({
       {/* ── НЕРАСПРЕДЕЛЕННЫЕ КЛИКИ (КОМПАКТНЫЙ СТРИП, ИСЧЕЗАЕТ ПРИ 0 КЛИКОВ) ── */}
       <ClickMatcherWidget onMatched={() => router.refresh()} />
 
-      {/* ── ФИНАНСОВЫЕ KPI И МЕТРИКИ ВОРОНКИ ПРОИЗВОДСТВА ── */}
+      {/* ── МЕТРИКИ ПРЕСЕЙЛА И ИСТОЧНИКИ ── */}
       <LeadsPipelineMetrics
         leads={ops.leads}
         currentStatusFilter={filters.statusFilter}
         onSelectStatusFilter={(s: string) => filters.setStatusFilter(s)}
         timingFilter={filters.timingFilter}
         onSelectTimingFilter={(f: "ALL" | "APPOINTMENTS_TODAY" | "COLD_WARNING") => filters.setTimingFilter(f)}
+        sourceFilter={sourceFilter}
+        onSelectSourceFilter={(src: string) => setSourceFilter(src)}
         coldWarnings={filters.timingStats.coldWarnings}
         appointmentsToday={filters.timingStats.appointmentsToday}
       />
@@ -409,6 +417,13 @@ export default function LeadsDashboard({
           <div className="p-12 text-center bg-white rounded-3xl border border-slate-200 text-slate-400 font-medium shadow-xs">
             {filters.workView === "TRASH" ? LEADS_DICTIONARY.trash.emptyState : LEADS_DICTIONARY.toolbar.emptyStateText}
           </div>
+        ) : viewMode === "inbox" ? (
+          /* ── РЕЖИМ 0.5: ВХОДЯЩИЕ SPLIT VIEW (СПИСОК + ЖИВОЙ ИНСПЕКТОР) ── */
+          <LeadInboxSplitView
+            leads={finalLeads}
+            onSelectMobileLead={handleSelectLead}
+            onStatusChangeQuick={handleStatusChangeQuick}
+          />
         ) : viewMode === "kanban" ? (
           /* ── РЕЖИМ 1: ИНТЕРАКТИВНАЯ КАНБАН-ДОСКА ПО ЭТАПАМ ── */
           <LeadKanbanBoard
